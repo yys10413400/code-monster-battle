@@ -12,6 +12,7 @@ const Q = [
 ];
 
 /* ---------- 블록 그리기. tag: 큰 화면은 div, 학생이 누를 곳은 button ---------- */
+let who = 'cursor'; const R = () => RUNNERS[who], art = () => runnerArt(who, PENCILS[1]);
 let q, gen = 0, fixed = null, answered = false; // gen: 문제가 바뀌면 앞 문제에서 돌던 것을 멈춰요
 const condText = (a, chip) => `<span>만약 점수가 ${chip(a[0], 0)} ${chip(a[1], 1)}이면</span>`;
 function blocks(prog, cls = () => '', tag = 'div') {
@@ -28,10 +29,10 @@ function drawCode(v, state = '') { // state: bad 틀린 곳 보이기, new 고�
 const C = 126, GX = 842, GY = 122, cols = 5, rows = 5, mid = ([x, y]) => [GX + (x + .5) * C, GY + (y + .5) * C];
 function drawGrid() {
   let s = ''; for (let i = 0; i <= cols; i++) s += `<path class="cell" d="M${GX + i * C} ${GY}v${rows * C}"/>`; for (let i = 0; i <= rows; i++) s += `<path class="cell" d="M${GX} ${GY + i * C}h${cols * C}"/>`;
-  const [x, y] = mid(q.start); $('#grid').innerHTML = `${s}<circle cx="${x}" cy="${y}" r="15"/><text x="${x}" y="${y + 54}">출발</text><path class="path" d=""/>`;
+  const [x, y] = mid(q.start); $('#grid').innerHTML = `${s}<circle cx="${x}" cy="${y}" r="15"/><text x="${x}" y="${y + 93}">출발</text><path class="path" d=""/>`;
   const [mx, my] = mid(q.at); Monster.stand(mx, my + C * .44, C * 1.62);
 }
-const put = ([x, y], a, jump) => { const p = $('#pen'), [X, Y] = mid([x, y]); p.classList.toggle('jump', !!jump); p.style.left = X / 16 + 'cqw'; p.style.top = Y / 16 + 'cqw'; p.style.rotate = a + 180 + 'deg'; if (jump) void p.offsetWidth; };
+const put = ([x, y], a, jump) => { const p = $('#pen'), [X, Y] = mid([x, y]); p.classList.toggle('jump', !!jump); p.style.left = X / 16 + 'cqw'; p.style.top = Y / 16 + 'cqw'; p.style.rotate = a + 'deg'; if (jump) void p.offsetWidth; };
 
 /* ---------- 실행 ---------- */
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -65,17 +66,17 @@ async function test(a, live) {
 const msg = (t, cls = '', btn, fn) => { $('#say').innerHTML = `<p id="msg" class="${cls}" role="status">${t}</p>${btn ? `<button class="go">${btn}</button>` : ''}`; if (btn) $('.go').onclick = fn; };
 function open(i) {
   gen++; q = Q[i]; fixed = null; answered = false; $$('#pick button').forEach((b, j) => b.setAttribute('aria-pressed', i === j));
-  $('#root').innerHTML = `<p id="goal">${q.goal}</p><div id="code"></div>${q.atoms ? '<table id="test"><thead><tr><th>넣은 점수</th><th>나온 말</th><th></th></tr></thead><tbody></tbody></table>' : '<img id="pen" src="img/pen-1.webp" alt="">'}<div id="say"></div>`;
+  $('#root').innerHTML = `<p id="goal">${q.goal}</p><div id="code"></div>${q.atoms ? '<table id="test"><thead><tr><th>넣은 점수</th><th>나온 말</th><th></th></tr></thead><tbody></tbody></table>' : `<img id="pen" src="${art()}" alt="">`}<div id="say"></div>`;
   Monster.reset(48); Monster.scene(q.atoms ? 'test' : 'grid'); $('#grid').innerHTML = '';
   drawCode(q.atoms || q.opts[0]); if (!q.atoms) { drawGrid(); put(q.start, 0, true); } else $('#test tbody').innerHTML = q.tests.map(s => `<tr><td>${s}점</td><td></td><td></td></tr>`).join('');
-  Monster.snap(); msg(q.atoms ? '괴물이 코드 한 칸을 망가뜨렸어요.<br>점수를 넣어서 확인해 봐요' : '괴물이 명령 하나를 망가뜨렸어요.<br>코드가 끝난 자리에서 연필을 쏴요', '', '실행하기', broken); rest('큰 화면을 봐요', '고장 난 코드가 어떻게 움직일까요?');
+  Monster.snap(); msg(q.atoms ? '괴물이 코드 한 칸을 망가뜨렸어요.<br>점수를 넣어서 확인해 봐요' : '괴물이 명령 하나를 망가뜨렸어요.<br>코드가 끝난 자리에서 ' + R().obj + ' 쏴요', '', '실행하기', broken); rest('큰 화면을 봐요', '고장 난 코드가 어떻게 움직일까요?');
 }
 async function broken() {
   const g = gen; msg('실행하는 중이에요'); await run(q.atoms || q.opts[0]); if (g !== gen) return;
   if (!q.atoms) { Monster.taunt(); Sound.fx('boing'); } msg(q.miss + '.<br>태블릿에서 고쳐 주세요', 'miss', '고친 코드 실행하기', repaired); $('.go').insertAdjacentHTML('afterend', '<button class="text">다시 보기</button>'); $('#say .text').onclick = () => { drawCode(q.atoms || q.opts[0]); broken(); }; student();
 }
 async function repaired() {
-  const g = gen, v = q.atoms ? fixed || [q.atoms[0], q.right] : q.opts[1]; drawCode(v, 'new'); msg('고친 코드를 실행해요'); rest(answered ? '발사!' : '큰 화면을 봐요', answered ? '내 연필도 날아가요' : '친구들이 고친 코드예요', answered); if (answered) { void $('#app').offsetWidth; $('#app').classList.add('fire'); }
+  const g = gen, v = q.atoms ? fixed || [q.atoms[0], q.right] : q.opts[1]; drawCode(v, 'new'); msg('고친 코드를 실행해요'); rest(answered ? '발사!' : '큰 화면을 봐요', answered ? `내 ${R().also} 날아가요` : '친구들이 고친 코드예요', answered); if (answered) { void $('#app').offsetWidth; $('#app').classList.add('fire'); }
   await run(v); if (g !== gen) return; msg('맞혔어요!', 'hit'); Sound.fx('right', 2); await wait(650); if (g !== gen) return;
   Monster.strike({ r: .9, k: 10, colors: [1, 0, 2, 3, 4, 5, 6, 7], eat: null }, () => { if (g === gen) answer(v); });
 }
@@ -87,8 +88,8 @@ function answer(v) {
 
 /* ---------- 학생 태블릿 ---------- */
 const app = $('#app');
-function rest(h, p, pen) { app.className = 'rest'; app.innerHTML = `<h1>${h}</h1><p>${p}</p>${pen ? '<img src="img/up-1.webp" alt="">' : ''}`; }
-const done = ok => { answered = ok; if (ok) { rest('정답!', '선생님이 실행하면 내 연필이 날아가요', true); Sound.fx('ready'); if ($('#msg')) $('#msg').innerHTML = q.miss + '.<br>친구들이 고쳤어요'; } else rest('다음 문제에서 또 도전해요', '바른 코드는 큰 화면에서 같이 봐요'); };
+function rest(h, p, pen) { app.className = 'rest'; app.innerHTML = `<h1>${h}</h1><p>${p}</p>${pen ? `<img src="${art()}" style="--r:${who === 'block' ? 0 : -90}deg" alt="">` : ''}`; }
+const done = ok => { answered = ok; if (ok) { rest('정답!', `선생님이 실행하면 내 ${R().sub} 날아가요`, true); Sound.fx('ready'); if ($('#msg')) $('#msg').innerHTML = q.miss + '.<br>친구들이 고쳤어요'; } else rest('다음 문제에서 또 도전해요', '바른 코드는 큰 화면에서 같이 봐요'); };
 function student() {
   const g = gen; let miss = 0; const later = (f, ms) => setTimeout(() => g === gen && f(), ms), note = t => { $('#note').textContent = t; };
   const frame = (ask, code, rest) => { app.className = ''; app.innerHTML = `<p class="ask">${ask}</p><p class="task">${q.goal}</p><div class="mini ${q.id[0] === '3' ? 'long' : ''}">${code}</div><p id="note" role="status"></p>${rest}`; };
@@ -110,5 +111,7 @@ function student() {
 
 /* ---------- 시작 ---------- */
 $('#pick').innerHTML = Q.map(x => `<button>${x.name}</button>`).join(''); $$('#pick button').forEach((b, i) => b.onclick = () => open(i));
+$('#who').innerHTML = Object.entries(RUNNERS).map(([k, r]) => `<button data-k="${k}" aria-pressed="${k === who}"><img src="${runnerArt(k, PENCILS[1])}" alt="">${r.name}</button>`).join('');
+$$('#who button').forEach(b => b.onclick = async () => { who = b.dataset.k; $$('#who button').forEach(x => x.setAttribute('aria-pressed', x === b)); await Monster.dress(who); open(Q.indexOf(q)); });
 $('#full').onclick = () => $('#box').requestFullscreen?.();
 Monster.ready.then(() => open(1));

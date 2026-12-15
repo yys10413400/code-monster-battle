@@ -5,14 +5,12 @@ read = lambda p: open(p, encoding='utf8').read()
 data = lambda p, t: f'data:{t};base64,' + base64.b64encode(open(p, 'rb').read()).decode()
 html, css = read('sample.html'), read('sample.css')
 css = css.replace('vendor/NanumSquareRoundB.woff2', data('vendor/NanumSquareRoundB.woff2', 'font/woff2'))
-names = [f[:-5] for f in os.listdir('img') if not re.match(r'up-[02-7]', f)]
-js = 'const ART_DATA = ' + json.dumps({n: data(f'img/{n}.webp', 'image/webp') for n in names}) + ';\n' + '\n'.join(read(f'js/{f}.js') for f in ('common', 'sound', 'boss', 'sample'))
+names = [f[:-5] for f in os.listdir('img')]
+js = 'const ART_DATA = ' + json.dumps({n: data(f'img/{n}.webp', 'image/webp') for n in names}) + ';\n' + '\n'.join(read(f'js/{f}.js') for f in ('common', 'sound', 'runner', 'boss', 'sample'))
 def one(s, a, b):
     assert s.count(a) == 1, a
     return s.replace(a, b)
 js = one(js, 'i.src = `img/${k}.webp`', 'i.src = ART_DATA[k]')
-js = one(js, '\'<img id="pen" src="img/pen-1.webp" alt="">\'', '`<img id="pen" src="${ART_DATA["pen-1"]}" alt="">`')
-js = one(js, '\'<img src="img/up-1.webp" alt="">\'', '`<img src="${ART_DATA["up-1"]}" alt="">`')
 assert '"img/' not in js and '</script' not in js
 html = one(html, '<link rel="stylesheet" href="sample.css">', '<style>\n' + css + '</style>')
 html = one(html, '<link rel="icon" href="icon.svg">', f'<link rel="icon" href="{data("icon.svg", "image/svg+xml")}">')

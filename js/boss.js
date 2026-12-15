@@ -199,7 +199,11 @@ function step(rt) {
   shown += (count - shown) * (1 - Math.exp(-dt * 12)); { const t = String(Math.round(shown)), c = $('#num'); if (c && c.textContent !== t) c.textContent = t; stage.classList.toggle('boom', !!burst); }
   trauma = Math.max(0, trauma - rt * 1.5); zoom += (zoomTo - zoom) * (1 - Math.exp(-rt * 9)); const t2 = calm ? 0 : trauma * trauma; cam.x = Math.sin(real * 71) * 13 * t2; cam.y = Math.sin(real * 83) * 10 * t2; cam.z = calm ? 1 : zoom;
 }
-function pencil(p) { if (p.x == null) return; fx.save(); fx.translate(p.x, p.y); fx.rotate(p.rot); const w = 450; fx.globalAlpha = 1 - clamp((p.gone - .45) / .3, 0, 1); fx.drawImage(IMG['pen-' + p.c], p.v ? -w / 2 : 0, -w / 20, w, w / 10); fx.restore(); }
+let kind = 'cursor';
+const dress = k => { kind = k; return Promise.all(PENCILS.map((c, i) => new Promise(ok => { const m = new Image(); m.onload = () => { IMG['pen-' + i] = m; ok(); }; m.src = runnerArt(k, c); }))); }; // 날아가는 것 갈아입히기
+function pencil(p) { // 앞머리가 맞은 자리에 닿게 그려요. 블록은 화살표가 뒤집혀도 괜찮아서 그대로 돌려요
+  if (p.x == null) return; const w = kind === 'block' ? 250 : 220; fx.save(); fx.translate(p.x, p.y); fx.rotate(p.rot + Math.PI); fx.globalAlpha = 1 - clamp((p.gone - .45) / .3, 0, 1); fx.drawImage(IMG['pen-' + p.c], p.v ? -w / 2 : -w * .9, -w / 2, w, w); fx.restore();
+}
 function type(g, txt, x, y, size, color, k = 1) { g.save(); g.translate(x, y); g.transform(1, -.1, -.14, 1, 0, 0); g.scale(k, k); g.font = `${size}px ${FONT}`; g.fillStyle = color; g.fillText(txt, 0, 0); g.restore(); }
 function slab(g, x, y, w, h, color) { g.fillStyle = color; g.beginPath(); g.moveTo(x + h * .3, y - 6); g.lineTo(x + w, y - 18); g.lineTo(x + w - h * .3, y + h - 12); g.lineTo(x, y + h); g.fill(); }
 const pose = () => ({ shiver: freeze > 0 && !calm ? Math.sin(real * 190) * .011 : face === 'panic' ? Math.sin(real * 60) * .0022 : 0, flat: face === 'flat', sc: B.s * (1 + Math.sin(real * 2.2) * .012) }); // 멈춘 동안 보스만 부르르 떨어요
@@ -240,8 +244,9 @@ function draw() {
 /* ---------- 시작 ---------- */
 function fit() { const r = stage.getBoundingClientRect(), w = Math.max(320, Math.min(1920, Math.round(r.width * Math.min(devicePixelRatio, 1.5)))); for (const c of [bg.canvas, fx.canvas, cv]) { c.width = w; c.height = Math.round(w * 9 / 16); } }
 let last = 0; function loop(t) { requestAnimationFrame(loop); step(Math.max(0, (t - last) / 1000)); last = t; draw(); }
-const ART = ['smug', 'hit', 'panic', 'eat', 'flat', 'hammer', 'splat', 'burst', 'paper', ...PENCILS.map((_, i) => 'pen-' + i)];
+const ART = ['smug', 'hit', 'panic', 'eat', 'flat', 'hammer', 'splat', 'burst', 'paper'];
 const ready = (async () => {
+  await dress(kind);
   await Promise.all(ART.map(k => new Promise((ok, no) => { const i = IMG[k] = new Image(); i.onload = ok; i.onerror = () => no(Error('그림을 못 불러왔어요: ' + k)); i.src = `img/${k}.webp`; })));
   await Promise.race([document.fonts.load(`60px 'Black Han Sans'`, CH.join('') + '톡철푸덕콰앙뿅꿀꺽두고보자~!'), new Promise(r => setTimeout(r, 3000))]).catch(() => { });
   { const c = document.createElement('canvas'); c.width = c.height = 1254; const x = c.getContext('2d'); x.drawImage(IMG.splat, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#1746d8'; x.fillRect(0, 0, 1254, 1254); IMG.splatBlue = c; }
@@ -249,5 +254,5 @@ const ready = (async () => {
   if (!gl) cv.hidden = true; else cv.addEventListener('webglcontextlost', () => { gl = null; cv.hidden = true; });
   fit(); addEventListener('resize', fit); refill(); requestAnimationFrame(t => { last = t; loop(t); });
 })();
-return { ready, scene, stand(x, y, size) { SPOT.grid = [x, y, size]; }, snap() { [B.x, B.y, B.size] = SPOT[mode]; }, taunt() { look('smug', 2); B.v += 2.4; B.tvx += 3; }, flinch() { look('panic', .9); }, reset, strike, give, hammer, power, slam, talk(ms) { talkEnd = real + ms / 1000; }, get count() { return goal; } };
+return { ready, dress, scene, stand(x, y, size) { SPOT.grid = [x, y, size]; }, snap() { [B.x, B.y, B.size] = SPOT[mode]; }, taunt() { look('smug', 2); B.v += 2.4; B.tvx += 3; }, flinch() { look('panic', .9); }, reset, strike, give, hammer, power, slam, talk(ms) { talkEnd = real + ms / 1000; }, get count() { return goal; } };
 })();
