@@ -43,7 +43,7 @@ const bind = b => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(LP
 
 /* ---------- 먹던 코드 블록 ---------- */
 const CH = ['↑', '반복', '1', '?', '만약', '5', '←', '2', '↻', '→', '아니면', '<', '3', '+', '↓', '>'], cell = {}; let atlas; // 블록 열여섯 개를 한 장에
-const PIECE = new Path2D('M62 62H196Q214 62 214 80V176Q214 194 196 194H160A22 22 0 0 1 116 194H80Q62 194 62 176V150A24 24 0 1 1 62 106Z');
+const PIECE = new Path2D(PIECE_D);
 function glyphs() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle';
   CH.forEach((ch, i) => { const X = i % 4 * 256, Y = (i / 4 | 0) * 256, pink = '반복 아니면 5 ↓ <'.split(' ').includes(ch); cell[ch] = [X, Y]; x.save(); x.translate(X, Y);
@@ -54,7 +54,7 @@ let shown = 48, count = 48, goal = 48; // count 지금 남은 수, goal 이번 �
 
 /* ---------- 보스의 몸과 표정 ---------- */
 // 장면마다 보스가 서는 자리 [가로, 바닥, 크기]. 글을 읽을 때는 작게 옆으로, 때릴 때는 크게 가운데로
-const SPOT = { grid: [1180, 800, 200], test: [1230, 884, 370], lobby: [440, 872, 600], ask: [1250, 872, 510], hit: [900, 856, 880], ans: [1290, 872, 450], tap: [860, 872, 710], cheer: [800, 884, 670], fin: [400, 872, 490] };
+const SPOT = { grid: [1180, 800, 200], test: [1395, 884, 330], low: [1430, 884, 262], steps: [1240, 884, 570], lobby: [440, 872, 600], ask: [1250, 872, 510], hit: [900, 856, 880], ans: [1350, 884, 370], tap: [860, 872, 710], cheer: [800, 884, 670], fin: [370, 872, 450] };
 let mode = 'lobby', quiet = 1, talkEnd = 0;
 const B = { x: 440, y: 872, size: 780, grow: 1, s: 1, v: 0, to: 1, k: 210, c: 9, lean: 0, lv: 0, push: 0, pv: 0, tx: 0, ty: 0, tvx: 0, tvy: 0, flash: 0 };
 let face = 'smug', faceEnd = 0, dents = [];
@@ -84,7 +84,7 @@ function knock(n, hx, hy, dx, power) { // 수는 다 줄지만, 화면에는 몇
   out.forEach(([ch, px, py], i) => { const [x, y] = toScreen(px, py); loose.push({ ch, x, y, vx: rnd(-420, 420) * power + dx * 160, vy: rnd(-1000, -560) * power, w: rnd(-5, 5), a: 0, size: rnd(.24, .28) * B.size, t: -i * .03 }); at(i * .05, () => S('pop', i)); });
 }
 const SPOTS = [[.2, .6], [.3, .3], [.15, .76], [.64, .22], [.25, .68], [.5, .72], [.36, .16], [.8, .5]]; let spot = 0;
-// 한 방. o: 세기(0~1), 멈춤(칸), 떨어질 글자, 큰 글씨
+// 한 방. o: 세기(0~1), 멈춤(칸), 떨어질 블록, 큰 글씨
 function hitAt(o, done) {
   const [hx, hy] = o.at || SPOTS[spot++ % SPOTS.length], right = hx > .55, p = { c: o.c || 0, k: 0, rot: 0, gone: 0 }; pens.push(p);
   const sx0 = right ? W + 160 : -200, sy0 = rnd(250, 900); if (o.power > .3 || spot % 2) S('throw');
@@ -101,7 +101,7 @@ function hitAt(o, done) {
 /* ---------- 장면 ---------- */
 let burst = null, dark = 0, ham = null, baby = null, gulp = null, prize = null;
 function scene(m) {
-  mode = m; stage.dataset.m = m; prize = null; // 공격할 때만 먹물과 연필이 보여요
+  mode = m; stage.dataset.m = m; prize = null; // 공격할 때만 부스러기와 커서가 보여요
   if (m !== 'hit') { loose = []; pens = []; drops = []; blots = []; words = []; dark = 0; }
   if (m !== 'tap' && m !== 'hit') ham = null;
 }
@@ -114,8 +114,8 @@ let acting = 0;
 function act(max, f, done) {
   const id = ++acting, end = () => { if (id !== acting) return; acting++; clearTimeout(tm); count = goal; freeze = 0; slow = zoomTo = 1; dark = 0; burst = null; done?.(); }, tm = setTimeout(() => { jobs = []; tweens = []; gulp = ham = null; if (!goal) face = 'flat'; end(); }, max * 1000); f(end);
 }
-const share = (k, n, i) => Math.floor((i + 1) * k / n) - Math.floor(i * k / n); // 떨어질 글자 k개를 n번에 나눠요
-const COLORS = c => { const u = shuffle([...new Set(c)]), o = [...u, ...shuffle(c)]; return i => o[i % o.length] || 0; }; // 맞힌 학생의 연필이 색깔마다 먼저 한 번씩 날아가요
+const share = (k, n, i) => Math.floor((i + 1) * k / n) - Math.floor(i * k / n); // 떨어질 블록 k개를 n번에 나눠요
+const COLORS = c => { const u = shuffle([...new Set(c)]), o = [...u, ...shuffle(c)]; return i => o[i % o.length] || 0; }; // 맞힌 학생의 커서가 색깔마다 먼저 한 번씩 날아가요
 const A = {
   small(k, c, end) { for (let i = 0; i < 2; i++) at(i * .55, () => hitAt({ power: .12, stop: 4, drop: share(k, 2, i), c: c(i), note: i, word: i ? '' : '톡', at: [[.2, .6], [.14, .7]][i] })); at(1.5, () => { S('tick'); B.v += 1.6; B.tvx += 2; }); at(1.9, end); }, // 간지럽다는 듯 으쓱
   mid(k, c, end) { const n = 5; for (let i = 0; i < n; i++) at(i * .27, () => hitAt({ power: .3 + i * .06, stop: 5, drop: share(k, n, i), c: c(i), note: i * 2, word: i === n - 1 ? '우당탕!' : '' })); at(n * .27 + 1.1, end); },
@@ -126,16 +126,16 @@ const A = {
       jobs.push({ r: real + 1.07, f: () => { slow = 1; zoomTo = 1; splash(x, y, -.7, -.7, 26, 1.1); S('pop', 6); } }); }));
     at(n * .13 + 2.2, end);
   },
-  eat(word, from, end) { // 틀린 말을 꿀꺽하고 커져요
+  eat(word, from, end) { // 틀린 명령을 꿀꺽하고 커져요
     look('eat', 1.05); B.v += 2; gulp = { t: 0, txt: word, ...from }; tween(.75, k => { gulp.t = k; }, () => { gulp = null; S('gulp'); look('smug', 1.2); count += 2; B.v += 5; B.tvy -= 4; trauma = .3; say('와작!', 300, 300, 150, { d: .9 }); }); at(1.9, end);
   },
 };
-// r: 맞힌 비율, k: 떨어질 글자 수, colors: 맞힌 학생의 연필 색, eat: 보스가 먹는 틀린 말과 그 글자가 있던 곳
+// r: 맞힌 비율, k: 떨어질 블록 수, colors: 맞힌 학생의 커서 색, eat: 보스가 먹는 틀린 명령과 그것이 있던 곳
 function strike({ r, k, colors, eat, from }, done) {
   const pos = eat && spotOf(from), c = COLORS(colors); goal = count - k + (eat ? 2 : 0); hold = [...HOLD[rest()]]; scene('hit');
   act(9, end => at(.4, () => { const fin = () => eat ? A.eat(eat, pos, end) : end(); colors.length ? A[r >= .85 ? 'big' : r >= .5 ? 'mid' : 'small'](k, c, fin) : fin(); }), done);
 }
-// 보스가 훔쳐 간 바른 말이 문장의 빈자리로 돌아와요
+// 보스가 훔쳐 간 바른 명령이 코드의 빈자리로 돌아와요
 function give(txt, el, size, done) {
   const p = spotOf(el), [x, y] = toScreen(.46, .42), me = prize = { txt, x, y, X: p.x, Y: p.y, size, k: 0, z: .3 }; S('pop', 3); look('hit', .5);
   act(2.5, end => tween(.75, k => { me.k = k; me.z = lerp(.3, 1, out(k)); }, end), () => { if (prize !== me) return; prize = null; S('right', 2); done(); });
@@ -184,10 +184,9 @@ function step(rt) {
   shown += (count - shown) * (1 - Math.exp(-dt * 12)); { const t = String(Math.round(shown)), c = $('#num'); if (c && c.textContent !== t) c.textContent = t; stage.classList.toggle('boom', !!burst); }
   trauma = Math.max(0, trauma - rt * 1.5); zoom += (zoomTo - zoom) * (1 - Math.exp(-rt * 9)); const t2 = calm ? 0 : trauma * trauma; cam.x = Math.sin(real * 71) * 13 * t2; cam.y = Math.sin(real * 83) * 10 * t2; cam.z = calm ? 1 : zoom;
 }
-let kind = 'cursor';
-const dress = k => { kind = k; return Promise.all(PENCILS.map((c, i) => new Promise(ok => { const m = new Image(); m.onload = () => { IMG['pen-' + i] = m; ok(); }; m.src = runnerArt(k, c); }))); }; // 날아가는 것 갈아입히기
-function pencil(p) { // 앞머리가 맞은 자리에 닿게 그려요. 블록은 화살표가 뒤집혀도 괜찮아서 그대로 돌려요
-  if (p.x == null) return; const w = kind === 'block' ? 250 : 220; fx.save(); fx.translate(p.x, p.y); fx.rotate(p.rot + Math.PI); fx.globalAlpha = 1 - clamp((p.gone - .45) / .3, 0, 1); fx.drawImage(IMG['pen-' + p.c], p.v ? -w / 2 : -w * .9, -w / 2, w, w); fx.restore();
+const dress = () => Promise.all(PENCILS.map((c, i) => new Promise(ok => { const m = new Image(); m.onload = () => { IMG['pen-' + i] = m; ok(); }; m.src = runnerArt(c); }))); // 날아가는 커서
+function dart(p) { // 앞머리가 맞은 자리에 닿게 그려요
+  if (p.x == null) return; const w = 220; fx.save(); fx.translate(p.x, p.y); fx.rotate(p.rot + Math.PI); fx.globalAlpha = 1 - clamp((p.gone - .45) / .3, 0, 1); fx.drawImage(IMG['pen-' + p.c], p.v ? -w / 2 : -w * .9, -w / 2, w, w); fx.restore();
 }
 function type(g, txt, x, y, size, color, k = 1) { g.save(); g.translate(x, y); g.transform(1, -.1, -.14, 1, 0, 0); g.scale(k, k); g.font = `${size}px ${FONT}`; g.fillStyle = color; g.fillText(txt, 0, 0); g.restore(); }
 function slab(g, x, y, w, h, color) { g.fillStyle = color; g.beginPath(); g.moveTo(x + h * .3, y - 6); g.lineTo(x + w, y - 18); g.lineTo(x + w - h * .3, y + h - 12); g.lineTo(x, y + h); g.fill(); }
@@ -214,14 +213,14 @@ function draw() {
   }
   world(bg); { const z = B.size * B.grow, w = z * (face === 'flat' ? .54 : .42) * (1 + (1 - B.s) * .4); bg.fillStyle = 'rgba(51,20,40,.2)'; bg.beginPath(); bg.ellipse(B.x + B.push * z, B.y - z * .006, w, z * .026, 0, 0, TAU); bg.fill(); } // 바닥 그림자
   gl ? body3() : body2();
-  // 앞: 연필, 글자, 먹물, 망치, 큰 글씨
+  // 앞: 커서, 블록, 부스러기, 망치, 큰 글씨
   flatT(fx); fx.clearRect(0, 0, W, H); world(fx); fx.textAlign = 'center'; fx.textBaseline = 'middle';
   for (const l of loose) { if (l.t < 0) continue; const [cx, cy] = cell[l.ch], k = 1 - clamp((l.t - 1.1) / .4, 0, 1); fx.save(); fx.translate(l.x, l.y); fx.rotate(l.a); fx.globalAlpha = k; fx.drawImage(atlas, cx, cy, 256, 256, -l.size / 2, -l.size / 2, l.size, l.size); fx.restore(); }
-  pens.forEach(pencil);
+  pens.forEach(dart);
   for (const d of drops) { const k = 1 - (d.t / d.life) ** 3; fx.save(); fx.translate(d.x, d.y); fx.rotate(d.a); fx.fillStyle = d.color; fx.fillRect(-d.r * k, -d.r * k * .8, d.r * k * 2, d.r * k * 1.6); fx.restore(); }
   for (const b of blots) { const k = out(b.t / b.d); fx.save(); fx.translate(b.x, b.y); fx.rotate(b.r); fx.strokeStyle = PAPER; fx.lineCap = 'round'; fx.lineWidth = 15 * (1 - k) + 2; fx.beginPath(); for (let i = 0; i < 8; i++) { const c = Math.cos(i * TAU / 8), n = Math.sin(i * TAU / 8); fx.moveTo(c * b.size * (.35 + k * .5), n * b.size * (.35 + k * .5)); fx.lineTo(c * b.size * (.6 + k * .55), n * b.size * (.6 + k * .55)); } fx.stroke(); fx.restore(); } // 맞은 자리에서 번쩍
   if (prize) { const k = prize.k, e = k * k * (3 - 2 * k), x = lerp(prize.x, prize.X, e), y = lerp(prize.y, prize.Y, e) - Math.sin(k * Math.PI) * 120; fx.save(); fx.translate(x, y); fx.scale(prize.z, prize.z); fx.font = `900 ${prize.size}px ${TEXT}`; fx.lineJoin = 'round'; fx.lineWidth = prize.size * .14; fx.strokeStyle = '#faf5ec'; fx.strokeText(prize.txt, 0, 0); fx.fillStyle = '#1746d8'; fx.fillText(prize.txt, 0, 0); fx.restore(); }
-  if (gulp) { const k = gulp.t, [mx, my] = toScreen(.48, .5), e = k * k; const q = lerp(1, .15, e); fx.save(); fx.translate(lerp(gulp.x, mx, e), lerp(gulp.y, my, e) - Math.sin(k * Math.PI) * 60); fx.scale(q, q); fx.font = `900 150px ${TEXT}`; fx.fillStyle = RED; fx.fillText(gulp.txt, 0, 0); fx.restore(); }
+  if (gulp) { const k = gulp.t, [mx, my] = toScreen(.48, .5), e = k * k; const q = lerp(1, .15, e); fx.save(); fx.translate(lerp(gulp.x, mx, e), lerp(gulp.y, my, e) - Math.sin(k * Math.PI) * 60); fx.scale(q, q); fx.font = `900 ${Math.min(150, 1300 / gulp.txt.length)}px ${TEXT}`; fx.fillStyle = RED; fx.fillText(gulp.txt, 0, 0); fx.restore(); }
   if (ham) { fx.save(); fx.translate(B.x - 640 + ham.x, B.y - 60 + ham.y); fx.rotate(ham.a + Math.PI / 2); fx.scale(ham.s, ham.s); fx.translate(0, -640); fx.scale(ham.sq, 1); fx.drawImage(IMG.hammer, -420, -60, 840, 840); fx.restore(); }
   if (baby) { const t = Math.max(0, baby.t - .9), x = baby.x - out(clamp(baby.t / .5, 0, 1)) * 230 - t * t * 520, hop = Math.abs(Math.sin(baby.t * 11)) * (t > 0 ? 46 : 14) + Math.sin(clamp(baby.t / .5, 0, 1) * Math.PI) * 100, s = 250 * back(clamp(baby.t / .3, 0, 1)), q = 1 + Math.sin(baby.t * 22) * .12; fx.save(); fx.translate(x, baby.y - hop); fx.rotate(t > 0 ? -.16 : 0); fx.scale(1 / q, q); fx.drawImage(IMG.panic, -s / 2, -s * GROUND, s, s); fx.restore(); }
   for (const w of words) { const k = w.t < .1 ? lerp(1.7, 1, out(w.t / .1)) : 1, g = clamp((w.t / w.d - .75) / .25, 0, 1); fx.save(); fx.globalAlpha = 1 - g; fx.translate(w.x, w.y - g * 20); fx.rotate(w.rot); fx.transform(1, 0, -.16, 1, 0, 0); fx.scale(k, k); fx.font = `${w.size}px ${FONT}`; fx.lineJoin = 'round'; fx.lineWidth = w.size * .16; fx.strokeStyle = w.edge || PAPER; fx.strokeText(w.txt, 0, 0); fx.fillStyle = w.color; fx.fillText(w.txt, 0, 0); fx.restore(); }
@@ -232,12 +231,12 @@ function fit() { const r = stage.getBoundingClientRect(), w = Math.max(320, Math
 let last = 0; function loop(t) { requestAnimationFrame(loop); step(Math.max(0, (t - last) / 1000)); last = t; draw(); }
 const ART = ['smug', 'hit', 'panic', 'eat', 'flat', 'hammer', 'burst', 'paper'];
 const ready = (async () => {
-  await dress(kind);
+  await dress();
   await Promise.all(ART.map(k => new Promise((ok, no) => { const i = IMG[k] = new Image(); i.onload = ok; i.onerror = () => no(Error('그림을 못 불러왔어요: ' + k)); i.src = `img/${k}.webp`; })));
   await Promise.race([document.fonts.load(`60px 'Black Han Sans'`, CH.join('') + '톡우당탕콰앙뿅와작두고보자~!'), new Promise(r => setTimeout(r, 3000))]).catch(() => { });
   glyphs(); try { if (gl) setup(); } catch (e) { console.warn(e); gl = null; } // 파일로 바로 열면 WebGL이 그림을 못 써요
   if (!gl) cv.hidden = true; else cv.addEventListener('webglcontextlost', () => { gl = null; cv.hidden = true; });
   fit(); addEventListener('resize', fit); requestAnimationFrame(t => { last = t; loop(t); });
 })();
-return { ready, dress, scene, stand(x, y, size) { SPOT.grid = [x, y, size]; }, snap() { [B.x, B.y, B.size] = SPOT[mode]; }, taunt() { look('smug', 2); B.v += 2.4; B.tvx += 3; }, flinch() { look('panic', .9); }, reset, strike, give, hammer, power, slam, talk(ms) { talkEnd = real + ms / 1000; }, get count() { return goal; } };
+return { ready, scene, stand(x, y, size) { SPOT.grid = [x, y, size]; }, snap() { [B.x, B.y, B.size] = SPOT[mode]; }, taunt() { look('smug', 2); B.v += 2.4; B.tvx += 3; }, flinch() { look('panic', .9); }, reset, strike, give, hammer, power, slam, talk(ms) { talkEnd = real + ms / 1000; }, get count() { return goal; } };
 })();

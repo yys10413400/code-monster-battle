@@ -27,7 +27,7 @@ def lines(prog, ind=0):
         elif k == 'F': out.append(f'{p}앞으로 {s[1]}칸')
         elif k == 'T': out.append(f'{p}{s[1]} 돌기')
         elif k == 'JUMP': out.append(p + '뛰어넘기 (2칸)')
-        elif k == 'FIRE': out.append(p + '연필 쏘기')
+        elif k == 'FIRE': out.append(p + '별 쏘기')
         elif k == 'S': out.append(p + s[1])
         elif k == 'REP': out += [f'{p}{s[1]}번 반복하기'] + lines(s[2], ind + 1)
         elif k == 'IF': out += [f'{p}만약 {s[1]}'] + lines(s[2], ind + 1) + [p + '아니면'] + lines(s[3], ind + 1)
