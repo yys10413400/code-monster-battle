@@ -122,7 +122,7 @@ dialog .go { padding: .7em 1.4em; }
 .howto .pic { height: 13cqw; display: flex; align-items: flex-end; justify-content: center; gap: .9cqw; overflow: hidden; border-bottom: .4cqw solid var(--ink); }
 .howto .pic img:not(.cursor) { width: 100%; height: 100%; object-fit: contain; } .howto .pic:has(.cursor) { flex-wrap: wrap; align-content: center; } .howto .pic .cursor { width: 5.4cqw; height: 5.4cqw; }
 .howto h3 { font-weight: 900; font-size: 2.3cqw; margin: 1cqw 0 .5cqw; } .howto li p { font-size: max(13px, 2cqw); line-height: 1.4; }
-.howto .tip { font-size: max(13px, 1.5cqw); line-height: 1.6; padding-left: 1.2em; color: var(--dim); } .howto .go { margin-top: 1.8cqw; font-size: max(15px, 2cqw); }
+.howto .tip { font-size: max(13px, 1.5cqw); line-height: 1.6; padding-left: 1.2em; color: var(--dim); } .howto .go { margin-top: 1cqw; font-size: max(15px, 2cqw); }
 .list[open] { width: min(52em, 94vw); display: flex; flex-direction: column; gap: .7em; }
 .list ul { list-style: none; padding: 0; overflow: auto; border-top: 1px solid var(--line); }
 .list label { display: grid; grid-template-columns: 1.5em 1fr 1fr; gap: .8em; padding: .5em .2em; border-bottom: 1px solid var(--line); cursor: pointer; }
