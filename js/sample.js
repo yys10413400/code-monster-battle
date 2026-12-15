@@ -30,7 +30,7 @@ const C = 126, GX = 842, GY = 122, cols = 5, rows = 5, mid = ([x, y]) => [GX + (
 function drawGrid() {
   let s = ''; for (let i = 0; i <= cols; i++) s += `<path class="cell" d="M${GX + i * C} ${GY}v${rows * C}"/>`; for (let i = 0; i <= rows; i++) s += `<path class="cell" d="M${GX} ${GY + i * C}h${cols * C}"/>`;
   const [x, y] = mid(q.start); $('#grid').innerHTML = `${s}<circle cx="${x}" cy="${y}" r="15"/><text x="${x}" y="${y + 93}">출발</text><path class="path" d=""/>`;
-  const [mx, my] = mid(q.at); Monster.stand(mx, my + C * .44, C * 1.62);
+  const [mx, my] = mid(q.at); Monster.stand(mx, my + C * .44, C * 1.36);
 }
 const put = ([x, y], a, jump) => { const p = $('#pen'), [X, Y] = mid([x, y]); p.classList.toggle('jump', !!jump); p.style.left = X / 16 + 'cqw'; p.style.top = Y / 16 + 'cqw'; p.style.rotate = a + 'deg'; if (jump) void p.offsetWidth; };
 
