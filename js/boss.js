@@ -25,16 +25,16 @@ void main(){vec2 o=p;float up=max(0.,${GROUND}-p.y),low=step(${GROUND},p.y)*(p.y
  up=${GROUND}-o.y; o.x=.5+(o.x-.5)*body.y*(1.+(1.-body.x)*.25*(1.-up*1.2))+body.z*up*up*1.7+body.w; o.y=${GROUND}-up*body.x;
  vec2 s=(o-vec2(.5,${GROUND}))*box.z+box.xy; s=(s-vec2(800.,450.))*camv.z+vec2(800.,450.)+camv.xy;
  at=p;uv=q.xy;dim=q.z;gl_Position=vec4(s.x/800.-1.,1.-s.y/450.,0.,1.);}`;
-// 몸 색. deep 속빛, lite 밝은 반사, ink 튀는 먹물, text 몸속 글자 [번짐, 테두리, 글자]. body 몸속 블록
+// 몸 색. deep 속빛, lite 밝은 반사, ink 튀는 먹물, text 몸속 글자 [번짐, 테두리, 글자]. body 몸속 글자가 물드는 색
 const SKINS = {
   pink: { name: '자주', deep: [.95, .06, .46], lite: [1, .66, .86], ink: '#c8105f', body: ['#e0307f', '#8f0c48'], text: ['#ff2a86', '#38031b', '#ffe4f0'] },
 };
 let skin = SKINS.pink;
-const FS = `precision mediump float;uniform sampler2D tex;uniform float glow,flash,lit,tint;uniform vec3 deep,lite;varying vec2 uv;varying vec2 at;varying float dim;
+const FS = `precision mediump float;uniform sampler2D tex;uniform float glow,flash,lit,tint,veil;uniform vec3 deep,lite;varying vec2 uv;varying vec2 at;varying float dim;
 void main(){vec4 c=texture2D(tex,uv);c.rgb*=c.a;
- if(lit<.5){float b=clamp(c.b-max(c.r,c.g),0.,1.);c.rgb-=vec3(b*.35,b*.6,b)*(1.-glow)*.8;
+ if(lit<.5){float shine=smoothstep(.28,.62,dot(c.rgb,vec3(.4,.45,.15))),b=clamp(c.b-max(c.r,c.g),0.,1.);c.rgb-=vec3(b*.35,b*.6,b)*(1.-glow)*.8;
   if(tint>.5&&c.b>c.r){float w=min(c.r,min(c.g,c.b)),t=c.b-w,h=clamp((c.g-w)/max(t,.001),0.,1.);c.rgb=min(vec3(w)+t*mix(deep,lite,h*h),vec3(c.a));} // 파란 만큼만 다른 색으로
-  c.rgb=mix(c.rgb,vec3(c.a),flash);}
+  c.rgb=mix(c.rgb,vec3(c.a),flash);c*=mix(veil,1.,shine);}
  else{c*=dim;c.rgb=mix(c.rgb,vec3(c.a),flash);}
  gl_FragColor=c;}`;
 let prog, U, LP, LQ, gridB, letB; const TEX = {}, N = 56, grid = [];
@@ -46,39 +46,31 @@ function setup() {
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enableVertexAttribArray(LP); gl.enableVertexAttribArray(LQ);
   const buf = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); return b; };
   gridB = buf(new Float32Array(grid)); letB = buf(new Float32Array(1));
-  for (const f of FACES) TEX[f] = texture(IMG[f]); TEX.atlas = texture(atlas);
+  for (const f of FACES) TEX[f] = texture(IMG[f]); TEX.atlas = texture(inner);
 }
 function texture(src) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return t; }
 const bind = b => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(LP, 2, gl.FLOAT, false, 20, 0); gl.vertexAttribPointer(LQ, 3, gl.FLOAT, false, 20, 8); };
 
 /* ---------- 몸속 글자 ---------- */
 const CH = [...'→↑?1↻5만←2<+약↓3>0'], cell = {}; let atlas; // 글자 열여섯 개를 한 장에
-let belly = 'pop'; // 먹은 것: pop 맞을 때만 블록이 튀어나옴, block 몸속에 블록, bit 몸속에 0과 1
-const BLOCK = new Path2D('M24 48H52L62 62H88L98 48H168Q180 48 180 60V132Q180 144 168 144H98L88 158H62L52 144H24Q12 144 12 132V60Q12 48 24 48Z'), ARROW = new Path2D('M-46 -12H8V-32L50 0L8 32V12H-46Z');
+let inner;
 function glyphs() {
-  const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'), [glow, dark, lite] = skin.text; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = x.lineCap = 'round';
-  CH.forEach((ch, i) => {
-    const X = i % 4 * 256 + 128, Y = (i / 4 | 0) * 256 + 128; cell[ch] = [X - 128, Y - 128]; x.save(); x.translate(X, Y);
-    if (belly === 'bit') { x.rotate(i * 2.399 % .5 - .25); x.font = '700 190px Consolas, Menlo, monospace'; x.lineWidth = 14; x.strokeStyle = dark; x.globalAlpha = .55; x.strokeText(i % 2, 0, 8); x.globalAlpha = 1; x.shadowColor = glow; x.shadowBlur = 24; x.fillStyle = lite; x.globalAlpha = .85; x.fillText(i % 2, 0, 8); }
-    else { // 블록은 몸과 같은 색이라 젤리에 잠긴 것처럼 보여요
-      x.rotate(i * 2.399 % 1.1 - .55); x.save(); x.scale(1.12, 1.12); x.translate(-96, -102); const g = x.createLinearGradient(0, 48, 0, 150); g.addColorStop(0, skin.body[0]); g.addColorStop(1, skin.body[1]); x.lineWidth = 9; x.strokeStyle = dark; x.stroke(BLOCK); x.fillStyle = g; x.fill(BLOCK); x.strokeStyle = lite; x.globalAlpha = .6; x.lineWidth = 5; x.beginPath(); x.moveTo(24, 74); x.lineTo(24, 60); x.lineTo(46, 60); x.stroke(); x.restore();
-      x.translate(0, 0); x.fillStyle = x.strokeStyle = lite; x.globalAlpha = .92; const k = i % 6;
-      if (k < 4) { x.rotate([0, -1.5708, 3.1416, 1.5708][k]); x.scale(k % 2 ? .78 : 1.1, k % 2 ? .78 : 1.1); x.fill(ARROW); }
-      else if (k === 4) { x.lineWidth = 13; x.beginPath(); x.arc(0, 0, 31, -.4, 4.6); x.stroke(); x.beginPath(); x.moveTo(-4, -50); x.lineTo(24, -31); x.lineTo(-4, -12); x.fill(); } // 반복
-      else { x.lineWidth = 14; x.beginPath(); x.moveTo(-54, -14); x.lineTo(50, -14); x.moveTo(-54, 16); x.lineTo(12, 16); x.stroke(); } // 글줄
-    }
-    x.restore();
-  }); atlas = c;
+  const sheet = f => { const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.font = `900 170px ${FONT}`;
+    CH.forEach((ch, i) => { const X = i % 4 * 256 + 128, Y = (i / 4 | 0) * 256 + 128; x.save(); x.translate(X, Y); f(x, ch); x.restore(); cell[ch] = [X - 128, Y - 128]; }); return c; };
+  const [glow, dark, lite] = skin.text, put = (x, ch) => x.fillText(ch, 0, 6);
+  atlas = sheet((x, ch) => { x.shadowColor = x.fillStyle = glow; x.shadowBlur = 26; put(x, ch); x.shadowBlur = 0; x.lineWidth = 16; x.strokeStyle = dark; x.strokeText(ch, 0, 6); x.fillStyle = lite; put(x, ch); });
+  inner = sheet((x, ch) => { const g = x.createLinearGradient(0, -80, 0, 90); g.addColorStop(0, '#fff'); g.addColorStop(1, skin.body[0]); x.shadowColor = dark; x.shadowBlur = 22; x.shadowOffsetY = 8; x.fillStyle = g; put(x, ch); x.shadowOffsetY = 0; x.shadowColor = glow; x.shadowBlur = 30; put(x, ch); });
 }
 const slots = []; { // 앞줄은 크고 밝게, 뒷줄은 작고 흐리게: 투명한 몸속의 깊이
   const ok = (x, y, m) => { const half = lerp(.16, .41, clamp((y - .3) / .46, 0, 1)); return Math.abs(x - .5) < half - m && y < .79 - m * .5 && !(x > .27 && x < .76 && y < .56 + m * .4); };
-  for (const [n, size, gap] of [[8, .155, .15]]) for (let k = 0, i = 0; i < n && k < 6000; k++) { const g = gap * (1 - k / 12000), s = { x: rnd(.08, .92), y: rnd(.42, .78), size: size * rnd(.88, 1.12), far: size < .06 }; if (ok(s.x, s.y, size * .56) && slots.every(o => o.far !== s.far || Math.hypot(o.x - s.x, o.y - s.y) > g)) { slots.push(s); i++; } }
+  for (const [n, size, gap] of [[7, .15, .15], [6, .085, .1]]) for (let k = 0, i = 0; i < n && k < 6000; k++) { const g = gap * (1 - k / 12000), s = { x: rnd(.08, .92), y: rnd(.42, .78), size: size * rnd(.88, 1.12), far: size < .1 }; if (ok(s.x, s.y, size * .56) && slots.every(o => o.far !== s.far || Math.hypot(o.x - s.x, o.y - s.y) > g)) { slots.push(s); i++; } }
 }
 let stuck = [], shown = 48, count = 48, goal = 48; // count 지금 남은 수, goal 이번 공격이 끝나면 남을 수
 const addLetter = ch => { const used = new Set(stuck.map(l => l.s)), s = slots.find(o => !used.has(o)) || slots[rnd(0, slots.length) | 0]; stuck.push({ ch, s, x: s.x, y: s.y, size: 0, ph: rnd(0, 9) }); };
-function drawLetters() {
-  const v = []; for (const l of [...stuck].sort((a, b) => a.size - b.size)) { const r = l.size / 2, x = l.x + Math.sin(real * .9 + l.ph) * .004, y = l.y + Math.cos(real * 1.1 + l.ph) * .005, [cx, cy] = cell[l.ch], d = l.s.far ? .3 : 1;
-    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) v.push(x - r + a * l.size, y - r + b * l.size, (cx + a * 256) / 1024, (cy + b * 256) / 1024, d); }
+function drawLetters(far) { // 떠다니며 천천히 기울고, 물결에 휘어 보이게 잘게 나눠 그려요
+  const v = [], n = 5; for (const l of stuck) { if (l.s.far !== far) continue; const r = l.size / 2, x = l.x + Math.sin(real * .7 + l.ph) * .011, y = l.y + Math.cos(real * .9 + l.ph * 2) * .012, an = Math.sin(real * .5 + l.ph * 3) * .28 + (l.ph - 4.5) * .06, co = Math.cos(an), si = Math.sin(an), [cx, cy] = cell[l.ch];
+    const at = (a, b) => { const X = (a - .5) * 2 * r, Y = (b - .5) * 2 * r, px = x + X * co - Y * si, py = y + X * si + Y * co; v.push(px + Math.sin(py * 42 + real * 2.6 + l.ph) * r * .07, py + Math.sin(px * 38 - real * 2.2) * r * .07, (cx + a * 256) / 1024, (cy + b * 256) / 1024, 1); };
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]]) at((i + a) / n, (j + b) / n); }
   if (!v.length) return; gl.bindBuffer(gl.ARRAY_BUFFER, letB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); bind(letB); gl.bindTexture(gl.TEXTURE_2D, TEX.atlas); gl.uniform1f(U.lit, 1); gl.drawArrays(gl.TRIANGLES, 0, v.length / 5);
 }
 
@@ -110,10 +102,10 @@ const say = (txt, x, y, size, o = {}) => words.push({ txt, x, y, size, t: 0, d: 
 
 /* ---------- 빠져나온 글자와 연필 ---------- */
 let loose = [], pens = [];
-let SHOW = 8; const refill = () => { while (stuck.length < Math.min(SHOW, count)) addLetter(CH[poolN++ % CH.length]); }; let poolN = 0;
+const SHOW = 13, refill = () => { while (stuck.length < Math.min(SHOW, count)) addLetter(CH[poolN++ % CH.length]); }; let poolN = 0;
 function knock(n, hx, hy, dx, power) { // 수는 다 줄지만, 화면에는 몇 개만 크게 튀어나와요
   count = Math.max(0, count - n); stuck.sort((a, b) => Math.hypot(a.x - hx, a.y - hy) - Math.hypot(b.x - hx, b.y - hy));
-  (belly === 'pop' ? Array.from({ length: count ? Math.min(n, 3) : 8 }, () => ({ ch: CH[poolN++ % CH.length], x: clamp(hx, .3, .7) + rnd(-.1, .1), y: clamp(hy, .4, .7) + rnd(-.08, .08), size: rnd(.13, .17) })) : stuck.splice(0, count ? Math.min(n, 2) : SHOW)).forEach((l, i) => { const [x, y] = toScreen(l.x, l.y); loose.push({ ch: l.ch, x, y, vx: rnd(-420, 120) * power + dx * 160, vy: rnd(-900, -480) * power, w: rnd(-5, 5), a: 0, size: Math.max(.1, l.size) * B.size * .95, t: -i * .03 }); at(i * .05, () => S('pop', i)); });
+  stuck.splice(0, count ? Math.min(n, 2) : SHOW).forEach((l, i) => { const [x, y] = toScreen(l.x, l.y); loose.push({ ch: l.ch, x, y, vx: rnd(-420, 120) * power + dx * 160, vy: rnd(-900, -480) * power, w: rnd(-5, 5), a: 0, size: Math.max(.1, l.size) * B.size * .95, t: -i * .03 }); at(i * .05, () => S('pop', i)); });
   at(.5, refill);
 }
 const SPOTS = [[.2, .62], [.36, .42], [.16, .72], [.6, .3], [.28, .66], [.5, .6], [.33, .25], [.7, .5]]; let spot = 0;
@@ -231,7 +223,8 @@ function body3() {
   const { shiver, flat, sc } = pose();
   gl.uniform4f(U.box, B.x, B.y, B.size * B.grow * (flat ? 1.12 : 1), 0); gl.uniform4f(U.camv, cam.x, cam.y, cam.z, 0); gl.uniform4f(U.body, sc, flat ? 1 + (1 - sc) * .35 : 1 / Math.sqrt(Math.max(.4, sc)), flat ? 0 : B.lean, B.push + shiver); gl.uniform2f(U.tip, flat ? 0 : B.tx, flat ? 0 : B.ty); gl.uniform1f(U.t, real); gl.uniform1f(U.flash, B.flash); gl.uniform1f(U.tint, skin.deep ? 1 : 0); if (skin.deep) { gl.uniform3f(U.deep, ...skin.deep); gl.uniform3f(U.lite, ...skin.lite); } gl.uniform1f(U.glow, clamp(count / 40, .12, 1));
   const h = new Float32Array(24), d2 = new Float32Array(12); dents.forEach((d, i) => { h.set([d.x, d.y, flat ? 0 : d.p, d.t], i * 4); d2.set([d.dx, d.dy], i * 2); }); gl.uniform4fv(U.hit, h); gl.uniform2fv(U.dir, d2);
-  bind(gridB); gl.bindTexture(gl.TEXTURE_2D, TEX[face]); gl.uniform1f(U.lit, 0); gl.drawArrays(gl.TRIANGLES, 0, grid.length / 5); if (!flat) drawLetters();
+  const skinOver = k => { bind(gridB); gl.bindTexture(gl.TEXTURE_2D, TEX[face]); gl.uniform1f(U.lit, 0); gl.uniform1f(U.veil, k); gl.drawArrays(gl.TRIANGLES, 0, grid.length / 5); };
+  skinOver(1); if (!flat) { drawLetters(true); skinOver(.45); drawLetters(false); skinOver(.22); }
 }
 // WebGL을 못 쓰는 컴퓨터에서는 물결 없이 그림만 늘이고 줄여요
 function body2() {
@@ -265,7 +258,6 @@ function fit() { const r = stage.getBoundingClientRect(), w = Math.max(320, Math
 let last = 0; function loop(t) { requestAnimationFrame(loop); step(Math.max(0, (t - last) / 1000)); last = t; draw(); }
 const ART = ['smug', 'hit', 'panic', 'eat', 'flat', 'hammer', 'splat', 'burst', 'paper'];
 const stainArt = () => { const c = document.createElement('canvas'); c.width = c.height = 1254; const x = c.getContext('2d'); x.drawImage(IMG.splat, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = skin.ink; x.fillRect(0, 0, 1254, 1254); IMG.splatBlue = c; };
-const paint = (k, b) => { skin = SKINS[k]; belly = b; SHOW = b === 'pop' ? 0 : b === 'block' ? 6 : 8; stuck = []; stainArt(); glyphs(); if (gl) { gl.deleteTexture(TEX.atlas); TEX.atlas = texture(atlas); } refill(); }; // 몸 색과 몸속에 든 것 바꾸기
 const ready = (async () => {
   await dress(kind);
   await Promise.all(ART.map(k => new Promise((ok, no) => { const i = IMG[k] = new Image(); i.onload = ok; i.onerror = () => no(Error('그림을 못 불러왔어요: ' + k)); i.src = `img/${k}.webp`; })));
@@ -275,5 +267,5 @@ const ready = (async () => {
   if (!gl) cv.hidden = true; else cv.addEventListener('webglcontextlost', () => { gl = null; cv.hidden = true; });
   fit(); addEventListener('resize', fit); refill(); requestAnimationFrame(t => { last = t; loop(t); });
 })();
-return { ready, SKINS, paint, dress, scene, stand(x, y, size) { SPOT.grid = [x, y, size]; }, snap() { [B.x, B.y, B.size] = SPOT[mode]; }, taunt() { look('smug', 2); B.v += 2.4; B.tvx += 3; }, flinch() { look('panic', .9); }, reset, strike, give, hammer, power, slam, talk(ms) { talkEnd = real + ms / 1000; }, get count() { return goal; } };
+return { ready, dress, scene, stand(x, y, size) { SPOT.grid = [x, y, size]; }, snap() { [B.x, B.y, B.size] = SPOT[mode]; }, taunt() { look('smug', 2); B.v += 2.4; B.tvx += 3; }, flinch() { look('panic', .9); }, reset, strike, give, hammer, power, slam, talk(ms) { talkEnd = real + ms / 1000; }, get count() { return goal; } };
 })();
