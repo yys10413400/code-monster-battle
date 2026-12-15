@@ -113,5 +113,8 @@ function student() {
 $('#pick').innerHTML = Q.map(x => `<button>${x.name}</button>`).join(''); $$('#pick button').forEach((b, i) => b.onclick = () => open(i));
 $('#who').innerHTML = Object.entries(RUNNERS).map(([k, r]) => `<button data-k="${k}" aria-pressed="${k === who}"><img src="${runnerArt(k, PENCILS[1])}" alt="">${r.name}</button>`).join('');
 $$('#who button').forEach(b => b.onclick = async () => { who = b.dataset.k; $$('#who button').forEach(x => x.setAttribute('aria-pressed', x === b)); await Monster.dress(who); open(Q.indexOf(q)); });
+let hue = 'green';
+$('#hue').innerHTML = '<span>괴물 색</span>' + Object.entries(Monster.SKINS).map(([k, s]) => `<button data-k="${k}" aria-pressed="${k === hue}"><i style="background:${s.ink}"></i>${s.name}</button>`).join('');
+$$('#hue button').forEach(b => b.onclick = () => { $$('#hue button').forEach(x => x.setAttribute('aria-pressed', x === b)); Monster.paint(b.dataset.k); });
 $('#full').onclick = () => $('#box').requestFullscreen?.();
-Monster.ready.then(() => open(1));
+Monster.ready.then(() => { Monster.paint(hue); open(1); });

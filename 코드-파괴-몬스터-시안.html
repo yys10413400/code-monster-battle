@@ -18,7 +18,7 @@ button { cursor: pointer; touch-action: manipulation; } button:disabled { cursor
 .text { border: 0; background: none; text-decoration: underline; text-underline-offset: .25em; color: var(--dim); }
 header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 nav { display: flex; flex-wrap: wrap; gap: 6px; }
-nav button { border: 2px solid var(--ink); background: #fff; padding: .4em .9em; } #who button { display: flex; align-items: center; gap: .3em; padding: .1em .8em .1em .3em; } #who img { width: 32px; height: 32px; } nav [aria-pressed=true] { background: var(--ink); color: #fff; }
+nav button { border: 2px solid var(--ink); background: #fff; padding: .4em .9em; } #who button { display: flex; align-items: center; gap: .3em; padding: .1em .8em .1em .3em; } #who img { width: 32px; height: 32px; } #hue { align-items: center; } #hue span { color: var(--dim); } #hue button { display: flex; align-items: center; gap: .4em; padding: .4em .7em; } #hue i { width: 1.1em; height: 1.1em; border-radius: 50%; border: 2px solid #fff; } nav [aria-pressed=true] { background: var(--ink); color: #fff; }
 main { display: grid; gap: 16px; grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr); align-items: start; }
 figure { min-width: 0; } figcaption { color: var(--dim); font-size: .9rem; margin-bottom: 4px; }
 @media (max-width: 860px) { main { grid-template-columns: 1fr; } .pad { width: min(100%, 420px); margin: auto; } }
@@ -80,6 +80,7 @@ figure { min-width: 0; } figcaption { color: var(--dim); font-size: .9rem; margi
 <header>
   <nav id="pick" aria-label="문제 고르기"></nav>
   <nav id="who" aria-label="날아가는 것 고르기"></nav>
+  <nav id="hue" aria-label="괴물 색 고르기"></nav>
   <button class="text" id="full">큰 화면 꽉 차게 보기</button>
 </header>
 <main>
@@ -221,9 +222,20 @@ void main(){vec2 o=p;float up=max(0.,${GROUND}-p.y),low=step(${GROUND},p.y)*(p.y
  up=${GROUND}-o.y; o.x=.5+(o.x-.5)*body.y*(1.+(1.-body.x)*.25*(1.-up*1.2))+body.z*up*up*1.7+body.w; o.y=${GROUND}-up*body.x;
  vec2 s=(o-vec2(.5,${GROUND}))*box.z+box.xy; s=(s-vec2(800.,450.))*camv.z+vec2(800.,450.)+camv.xy;
  at=p;uv=q.xy;dim=q.z;gl_Position=vec4(s.x/800.-1.,1.-s.y/450.,0.,1.);}`;
-const FS = `precision mediump float;uniform sampler2D tex;uniform float glow,flash,lit;varying vec2 uv;varying vec2 at;varying float dim;
+// 몸 색. deep 속빛, lite 밝은 반사, ink 튀는 먹물, text 몸속 글자 [번짐, 테두리, 글자]. 원래 그림이 파랑이라 파랑은 그대로 둬요
+const SKINS = {
+  blue: { name: '파랑', ink: '#1746d8', text: ['#0a50ff', '#04103c', '#d9f2ff'] },
+  green: { name: '초록', deep: [0, .66, .24], lite: [.62, 1, .5], ink: '#07853a', text: ['#00c853', '#02260f', '#e6ffe0'] },
+  purple: { name: '보라', deep: [.56, .12, 1], lite: [1, .62, 1], ink: '#7a28e0', text: ['#9a3cff', '#1d0540', '#f6e6ff'] },
+  orange: { name: '주황', deep: [1, .36, 0], lite: [1, .86, .36], ink: '#e06000', text: ['#ff7a00', '#3a1200', '#fff0d0'] },
+  pink: { name: '자주', deep: [.95, .06, .46], lite: [1, .66, .86], ink: '#c8105f', text: ['#ff2a86', '#38031b', '#ffe4f0'] },
+};
+let skin = SKINS.blue;
+const FS = `precision mediump float;uniform sampler2D tex;uniform float glow,flash,lit,tint;uniform vec3 deep,lite;varying vec2 uv;varying vec2 at;varying float dim;
 void main(){vec4 c=texture2D(tex,uv);c.rgb*=c.a;
- if(lit<.5){float b=clamp(c.b-max(c.r,c.g),0.,1.);c.rgb-=vec3(b*.35,b*.6,b)*(1.-glow)*.8;c.rgb=mix(c.rgb,vec3(c.a),flash);}
+ if(lit<.5){float b=clamp(c.b-max(c.r,c.g),0.,1.);c.rgb-=vec3(b*.35,b*.6,b)*(1.-glow)*.8;
+  if(tint>.5&&c.b>c.r){float w=min(c.r,min(c.g,c.b)),t=c.b-w,h=clamp((c.g-w)/max(t,.001),0.,1.);c.rgb=min(vec3(w)+t*mix(deep,lite,h*h),vec3(c.a));} // 파란 만큼만 다른 색으로
+  c.rgb=mix(c.rgb,vec3(c.a),flash);}
  else{c*=dim;c.rgb=mix(c.rgb,vec3(c.a),flash);}
  gl_FragColor=c;}`;
 let prog, U, LP, LQ, gridB, letB; const TEX = {}, N = 56, grid = [];
@@ -244,7 +256,7 @@ const bind = b => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(LP
 const CH = [...'→↑?1↻5만←2<+약↓3>0'], cell = {}; let atlas; // 글자 열여섯 개를 한 장에
 function glyphs() {
   const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 170px ${FONT}`;
-  CH.forEach((ch, i) => { const X = i % 4 * 256 + 128, Y = (i / 4 | 0) * 256 + 128, r = i * 2.399 % .3 - .15; x.save(); x.translate(X, Y); x.rotate(r); x.shadowColor = '#0a50ff'; x.shadowBlur = 26; x.fillStyle = '#2f8bff'; x.fillText(ch, 0, 6); x.shadowBlur = 0; x.lineJoin = 'round'; x.lineWidth = 16; x.strokeStyle = '#04103c'; x.strokeText(ch, 0, 6); x.fillStyle = '#d9f2ff'; x.fillText(ch, 0, 6); x.restore(); cell[ch] = [X - 128, Y - 128]; });
+  CH.forEach((ch, i) => { const X = i % 4 * 256 + 128, Y = (i / 4 | 0) * 256 + 128, r = i * 2.399 % .3 - .15; x.save(); x.translate(X, Y); x.rotate(r); x.shadowColor = skin.text[0]; x.shadowBlur = 26; x.fillStyle = skin.text[0]; x.fillText(ch, 0, 6); x.shadowBlur = 0; x.lineJoin = 'round'; x.lineWidth = 16; x.strokeStyle = skin.text[1]; x.strokeText(ch, 0, 6); x.fillStyle = skin.text[2]; x.fillText(ch, 0, 6); x.restore(); cell[ch] = [X - 128, Y - 128]; });
   atlas = c;
 }
 const slots = []; { // 앞줄은 크고 밝게, 뒷줄은 작고 흐리게: 투명한 몸속의 깊이
@@ -406,7 +418,7 @@ const pose = () => ({ shiver: freeze > 0 && !calm ? Math.sin(real * 190) * .011 
 function body3() {
   gl.viewport(0, 0, gl.canvas.width, gl.canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   const { shiver, flat, sc } = pose();
-  gl.uniform4f(U.box, B.x, B.y, B.size * B.grow * (flat ? 1.12 : 1), 0); gl.uniform4f(U.camv, cam.x, cam.y, cam.z, 0); gl.uniform4f(U.body, sc, flat ? 1 + (1 - sc) * .35 : 1 / Math.sqrt(Math.max(.4, sc)), flat ? 0 : B.lean, B.push + shiver); gl.uniform2f(U.tip, flat ? 0 : B.tx, flat ? 0 : B.ty); gl.uniform1f(U.t, real); gl.uniform1f(U.flash, B.flash); gl.uniform1f(U.glow, clamp(count / 40, .12, 1));
+  gl.uniform4f(U.box, B.x, B.y, B.size * B.grow * (flat ? 1.12 : 1), 0); gl.uniform4f(U.camv, cam.x, cam.y, cam.z, 0); gl.uniform4f(U.body, sc, flat ? 1 + (1 - sc) * .35 : 1 / Math.sqrt(Math.max(.4, sc)), flat ? 0 : B.lean, B.push + shiver); gl.uniform2f(U.tip, flat ? 0 : B.tx, flat ? 0 : B.ty); gl.uniform1f(U.t, real); gl.uniform1f(U.flash, B.flash); gl.uniform1f(U.tint, skin.deep ? 1 : 0); if (skin.deep) { gl.uniform3f(U.deep, ...skin.deep); gl.uniform3f(U.lite, ...skin.lite); } gl.uniform1f(U.glow, clamp(count / 40, .12, 1));
   const h = new Float32Array(24), d2 = new Float32Array(12); dents.forEach((d, i) => { h.set([d.x, d.y, flat ? 0 : d.p, d.t], i * 4); d2.set([d.dx, d.dy], i * 2); }); gl.uniform4fv(U.hit, h); gl.uniform2fv(U.dir, d2);
   bind(gridB); gl.bindTexture(gl.TEXTURE_2D, TEX[face]); gl.uniform1f(U.lit, 0); gl.drawArrays(gl.TRIANGLES, 0, grid.length / 5); if (!flat) drawLetters();
 }
@@ -429,7 +441,7 @@ function draw() {
   flatT(fx); fx.clearRect(0, 0, W, H); world(fx); fx.textAlign = 'center'; fx.textBaseline = 'middle';
   for (const l of loose) { if (l.t < 0) continue; const [cx, cy] = cell[l.ch], k = 1 - clamp((l.t - 1.1) / .4, 0, 1); fx.save(); fx.translate(l.x, l.y); fx.rotate(l.a); fx.globalAlpha = k; fx.drawImage(atlas, cx, cy, 256, 256, -l.size / 2, -l.size / 2, l.size, l.size); fx.restore(); }
   pens.forEach(pencil);
-  for (const d of drops) { const sp = Math.hypot(d.vx, d.vy), k = 1 - (d.t / d.life) ** 3; fx.fillStyle = d.blue ? '#1746d8' : INK; fx.beginPath(); fx.arc(d.x, d.y, d.r * k, 0, TAU); const tx = d.vx / sp, ty = d.vy / sp, tl = d.r * k * (1.4 + sp / 420); fx.moveTo(d.x - ty * d.r * k * .9, d.y + tx * d.r * k * .9); fx.lineTo(d.x - tx * tl, d.y - ty * tl); fx.lineTo(d.x + ty * d.r * k * .9, d.y - tx * d.r * k * .9); fx.fill('nonzero'); }
+  for (const d of drops) { const sp = Math.hypot(d.vx, d.vy), k = 1 - (d.t / d.life) ** 3; fx.fillStyle = d.blue ? skin.ink : INK; fx.beginPath(); fx.arc(d.x, d.y, d.r * k, 0, TAU); const tx = d.vx / sp, ty = d.vy / sp, tl = d.r * k * (1.4 + sp / 420); fx.moveTo(d.x - ty * d.r * k * .9, d.y + tx * d.r * k * .9); fx.lineTo(d.x - tx * tl, d.y - ty * tl); fx.lineTo(d.x + ty * d.r * k * .9, d.y - tx * d.r * k * .9); fx.fill('nonzero'); }
   if (prize) { const k = prize.k, e = k * k * (3 - 2 * k), x = lerp(prize.x, prize.X, e), y = lerp(prize.y, prize.Y, e) - Math.sin(k * Math.PI) * 120; fx.save(); fx.translate(x, y); fx.scale(prize.z, prize.z); fx.font = `900 ${prize.size}px ${TEXT}`; fx.lineJoin = 'round'; fx.lineWidth = prize.size * .14; fx.strokeStyle = '#faf5ec'; fx.strokeText(prize.txt, 0, 0); fx.fillStyle = '#1746d8'; fx.fillText(prize.txt, 0, 0); fx.restore(); }
   if (gulp) { const k = gulp.t, [mx, my] = toScreen(.51, .5), e = k * k; const q = lerp(1, .15, e); fx.save(); fx.translate(lerp(gulp.x, mx, e), lerp(gulp.y, my, e) - Math.sin(k * Math.PI) * 60); fx.scale(q, q); fx.font = `900 150px ${TEXT}`; fx.fillStyle = RED; fx.fillText(gulp.txt, 0, 0); fx.restore(); }
   if (ham) { fx.save(); fx.translate(B.x - 640 + ham.x, B.y - 60 + ham.y); fx.rotate(ham.a + Math.PI / 2); fx.scale(ham.s, ham.s); fx.translate(0, -640); fx.scale(ham.sq, 1); fx.drawImage(IMG.hammer, -420, -60, 840, 840); fx.restore(); }
@@ -441,16 +453,18 @@ function draw() {
 function fit() { const r = stage.getBoundingClientRect(), w = Math.max(320, Math.min(1920, Math.round(r.width * Math.min(devicePixelRatio, 1.5)))); for (const c of [bg.canvas, fx.canvas, cv]) { c.width = w; c.height = Math.round(w * 9 / 16); } }
 let last = 0; function loop(t) { requestAnimationFrame(loop); step(Math.max(0, (t - last) / 1000)); last = t; draw(); }
 const ART = ['smug', 'hit', 'panic', 'eat', 'flat', 'hammer', 'splat', 'burst', 'paper'];
+const stainArt = () => { const c = document.createElement('canvas'); c.width = c.height = 1254; const x = c.getContext('2d'); x.drawImage(IMG.splat, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = skin.ink; x.fillRect(0, 0, 1254, 1254); IMG.splatBlue = c; };
+const paint = k => { skin = SKINS[k]; stainArt(); glyphs(); if (gl) { gl.deleteTexture(TEX.atlas); TEX.atlas = texture(atlas); } }; // 몸 색 바꾸기
 const ready = (async () => {
   await dress(kind);
   await Promise.all(ART.map(k => new Promise((ok, no) => { const i = IMG[k] = new Image(); i.onload = ok; i.onerror = () => no(Error('그림을 못 불러왔어요: ' + k)); i.src = ART_DATA[k]; })));
   await Promise.race([document.fonts.load(`60px 'Black Han Sans'`, CH.join('') + '톡철푸덕콰앙뿅꿀꺽두고보자~!'), new Promise(r => setTimeout(r, 3000))]).catch(() => { });
-  { const c = document.createElement('canvas'); c.width = c.height = 1254; const x = c.getContext('2d'); x.drawImage(IMG.splat, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#1746d8'; x.fillRect(0, 0, 1254, 1254); IMG.splatBlue = c; }
+  stainArt();
   glyphs(); try { if (gl) setup(); } catch (e) { console.warn(e); gl = null; } // 파일로 바로 열면 WebGL이 그림을 못 써요
   if (!gl) cv.hidden = true; else cv.addEventListener('webglcontextlost', () => { gl = null; cv.hidden = true; });
   fit(); addEventListener('resize', fit); refill(); requestAnimationFrame(t => { last = t; loop(t); });
 })();
-return { ready, dress, scene, stand(x, y, size) { SPOT.grid = [x, y, size]; }, snap() { [B.x, B.y, B.size] = SPOT[mode]; }, taunt() { look('smug', 2); B.v += 2.4; B.tvx += 3; }, flinch() { look('panic', .9); }, reset, strike, give, hammer, power, slam, talk(ms) { talkEnd = real + ms / 1000; }, get count() { return goal; } };
+return { ready, SKINS, paint, dress, scene, stand(x, y, size) { SPOT.grid = [x, y, size]; }, snap() { [B.x, B.y, B.size] = SPOT[mode]; }, taunt() { look('smug', 2); B.v += 2.4; B.tvx += 3; }, flinch() { look('panic', .9); }, reset, strike, give, hammer, power, slam, talk(ms) { talkEnd = real + ms / 1000; }, get count() { return goal; } };
 })();
 
 // 시안: 단계마다 한 문제씩, 고장 난 코드 실행 → 고치기 → 다시 실행 → 공격 → 정답까지
@@ -568,8 +582,11 @@ function student() {
 $('#pick').innerHTML = Q.map(x => `<button>${x.name}</button>`).join(''); $$('#pick button').forEach((b, i) => b.onclick = () => open(i));
 $('#who').innerHTML = Object.entries(RUNNERS).map(([k, r]) => `<button data-k="${k}" aria-pressed="${k === who}"><img src="${runnerArt(k, PENCILS[1])}" alt="">${r.name}</button>`).join('');
 $$('#who button').forEach(b => b.onclick = async () => { who = b.dataset.k; $$('#who button').forEach(x => x.setAttribute('aria-pressed', x === b)); await Monster.dress(who); open(Q.indexOf(q)); });
+let hue = 'green';
+$('#hue').innerHTML = '<span>괴물 색</span>' + Object.entries(Monster.SKINS).map(([k, s]) => `<button data-k="${k}" aria-pressed="${k === hue}"><i style="background:${s.ink}"></i>${s.name}</button>`).join('');
+$$('#hue button').forEach(b => b.onclick = () => { $$('#hue button').forEach(x => x.setAttribute('aria-pressed', x === b)); Monster.paint(b.dataset.k); });
 $('#full').onclick = () => $('#box').requestFullscreen?.();
-Monster.ready.then(() => open(1));
+Monster.ready.then(() => { Monster.paint(hue); open(1); });
 </script>
 </body>
 </html>
