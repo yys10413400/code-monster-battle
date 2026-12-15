@@ -1,0 +1,67 @@
+/* 먹과 종이: 검정, 종이색, 파랑(바른 명령), 주홍(틀린 명령, 누를 것). 한글판과 같은 색 */
+@font-face { font-family: NanumSquareRound; src: url(vendor/NanumSquareRoundB.woff2) format('woff2'); font-weight: 700 900; font-display: swap; }
+:root { --paper: #faf5ec; --ink: #0a0a0c; --red: #d62a0b; --blue: #1746d8; --dim: #5f5c57; --line: #cfc7b8; --logo: 'Black Han Sans', 'Noto Sans KR', NanumSquareRound, sans-serif; }
+* { box-sizing: border-box; margin: 0; }
+body { font: 700 1rem/1.4 'Noto Sans KR', NanumSquareRound, 'Malgun Gothic', sans-serif; color: var(--ink); background: #e4ddcf; word-break: keep-all; min-height: 100vh; padding: 14px 18px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; } button:disabled { cursor: default; }
+:focus-visible { outline: 4px solid #1f5bff; outline-offset: 3px; }
+.text { border: 0; background: none; text-decoration: underline; text-underline-offset: .25em; color: var(--dim); }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; }
+nav button { border: 2px solid var(--ink); background: #fff; padding: .4em .9em; } nav [aria-pressed=true] { background: var(--ink); color: #fff; }
+main { display: grid; gap: 16px; grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr); align-items: start; }
+figure { min-width: 0; } figcaption { color: var(--dim); font-size: .9rem; margin-bottom: 4px; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; } .pad { width: min(100%, 420px); margin: auto; } }
+
+/* ---------- 큰 화면: 늘 16:9 한 장. cqw는 그 너비의 1% ---------- */
+#box:fullscreen { display: grid; place-items: center; background: var(--paper); container-type: size; } #box:fullscreen #stage { width: min(100cqw, 177.78cqh); }
+#stage { position: relative; width: 100%; aspect-ratio: 16/9; overflow: hidden; container-type: inline-size; background: var(--paper); }
+#stage canvas, #grid { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#stage canvas[hidden] { display: none; }
+#root { position: absolute; inset: 0; }
+#goal { position: absolute; left: 3cqw; right: 3cqw; top: 1.8cqw; font-weight: 900; font-size: 3cqw; line-height: 1.25; letter-spacing: -.02em; text-wrap: balance; }
+#code { position: absolute; left: 3cqw; top: 7.6cqw; width: 42cqw; display: grid; gap: .7cqw; font-size: min(3.1cqw, calc(13.6cqw / var(--n))); } /* --n 줄 수 */
+/* 명령 블록. 실행 중인 줄만 검게 */
+.b { display: flex; align-items: center; justify-content: space-between; gap: .3em; font-weight: 900; line-height: 1.15; border: .25cqw solid var(--ink); background: #fff; padding: .36em .6em; min-height: 1.9em; }
+.b.now { background: var(--ink); color: #fff; }
+.b small { font-size: .75em; font-weight: 900; white-space: nowrap; }
+.rep { display: grid; gap: .7cqw; border-left: 1.1cqw solid var(--ink); border-bottom: .9cqw solid var(--ink); padding: 0 0 .7cqw; } .rep > .b { margin-left: -.1cqw; } .rep .in { display: grid; gap: .7cqw; padding-left: 1.3cqw; }
+.in { padding-left: 2.4cqw; }
+.b.new { color: var(--blue); border-color: var(--blue); } .b.new.now { background: var(--blue); color: #fff; } .b.bad { color: var(--red); border-color: var(--red); } .b.bad.now { background: var(--red); color: #fff; }
+.chip.new { color: var(--blue); } .now .chip.new { color: #9fc0ff; }
+#say { position: absolute; left: 3cqw; bottom: 2.4cqw; width: 44cqw; }
+#msg { font-weight: 900; font-size: 2.8cqw; line-height: 1.3; margin-bottom: .9cqw; } #msg.miss { color: var(--red); } #msg.hit { color: var(--blue); }
+.go { border: 0; background: var(--red); color: #fff; font-weight: 900; font-size: 2.6cqw; padding: .7cqw 2.4cqw; min-width: 17cqw; } .go:hover { background: #b92308; } #say .text { font-size: 1.9cqw; padding: .8cqw 1.2cqw; }
+/* 모눈 */
+#grid { transition: opacity .25s; } #grid .cell { stroke: #b9b0a0; stroke-width: 3; fill: none; } #grid .path { fill: none; stroke: var(--ink); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; } #grid .path.miss { stroke: var(--red); } #grid .path.hit { stroke: var(--blue); }
+#grid text { font: 900 30px 'Noto Sans KR', NanumSquareRound, sans-serif; text-anchor: middle; }
+#pen { position: absolute; width: 11cqw; height: 2.2cqw; object-fit: cover; object-position: left; transform-origin: 0 50%; transition: left .42s ease-in-out, top .42s ease-in-out, rotate .3s; margin-top: -1.1cqw; }
+#pen.jump { transition: none; }
+/* 값을 넣어 보기 */
+#test { table-layout: fixed; position: absolute; left: 49cqw; right: 3cqw; top: 7.6cqw; border-collapse: collapse; width: 48cqw; font-size: 2.9cqw; font-weight: 900; }
+#test th:first-child { width: 14cqw; } #test th { text-align: left; font-size: 2cqw; color: var(--dim); padding-bottom: .4cqw; } #test td { border-top: .2cqw solid var(--ink); padding: .6cqw .4cqw .6cqw 0; height: 5.2cqw; white-space: nowrap; }
+#test tr.now td:first-child { color: #fff; background: linear-gradient(var(--ink), var(--ink)) 0 0 / 11cqw 100% no-repeat; padding-left: .8cqw; } #test .ok { color: var(--blue); } #test .no { color: var(--red); }
+/* 정답 */
+#why { position: absolute; left: 49cqw; right: 3cqw; top: 7.4cqw; } #why .chg { font-weight: 900; line-height: 1.25; font-size: 4cqw; } #why s { display: block; color: var(--dim); text-decoration-color: var(--red); text-decoration-thickness: .08em; font-size: .8em; } #why b { color: var(--blue); font-weight: 900; }
+#why p + p { font-size: 2.7cqw; margin-top: .6cqw; }
+[data-m=hit] :is(#goal, #code, #say, #test, #why, #grid, #pen) { opacity: 0; pointer-events: none; }
+[data-m=test] #grid, [data-m=ans] :is(#grid, #pen) { opacity: 0; }
+
+/* ---------- 학생 태블릿: 화면 전체가 내 연필 색. 검은 것은 누르는 것 ---------- */
+#pad { aspect-ratio: 3/4; container-type: size; background: #1A66E8; color: #fff; border: 10px solid #222; border-radius: 22px; overflow: hidden; }
+#app { height: 100%; display: flex; flex-direction: column; padding: 3.6cqw; gap: 2cqw; font-size: 4.3cqw; position: relative; }
+#app .ask { text-align: center; font-size: 4.6cqw; }
+#app .task { text-align: center; font-weight: 900; font-size: 4.8cqw; line-height: 1.3; text-wrap: balance; }
+.mini { display: grid; gap: 1.3cqw; font-size: 5cqw; color: var(--ink); margin: auto 0; } .mini.long { font-size: 4.9cqw; }
+.mini .b { border: 0; width: 100%; text-align: left; min-height: 9cqw; } .mini .rep { border-color: var(--ink); border-left-width: 3cqw; border-bottom-width: 2cqw; gap: 1.6cqw; padding-bottom: 1.6cqw; } .mini .rep .in, .mini .in { display: grid; gap: 1.6cqw; padding-left: 3cqw; } .mini .rep > .b { margin: 0; }
+.mini button.b { background: var(--ink); color: #fff; } .mini button.no { opacity: .45; text-decoration: line-through; }
+.mini .b.spot { background: #ffd23b; color: var(--ink); }
+.mini .chip { display: inline-block; background: var(--ink); color: #fff; border: 0; font-weight: 900; padding: .25em .55em; margin: 0 .1em; } .mini .chip.no { opacity: .45; } .mini .chip.spot { background: #ffd23b; color: var(--ink); }
+#note { min-height: 9cqw; display: grid; place-items: center; text-align: center; padding: 1cqw 3cqw; } #note:not(:empty) { background: #fff; color: var(--ink); }
+.opts { display: grid; gap: 1.8cqw; } .opt { position: relative; isolation: isolate; border: 0; background: none; color: #fff; font-weight: 900; font-size: 5.6cqw; min-height: 11.5cqw; padding: 1cqw 4cqw 1cqw 11cqw; }
+.opt::before, .opt::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--ink); clip-path: polygon(0 50%, 9cqw 0, 100% 0, calc(100% - 2cqw) 25%, 100% 50%, calc(100% - 2.6cqw) 74%, 100% 100%, 9cqw 100%); } .opt::after { background: #ffd23b; clip-path: polygon(0 50%, 4cqw 27.5%, 4cqw 72.5%); }
+.opt.ok { color: var(--blue); } .opt.ok::before { background: #fff; } .opt.no { opacity: .45; text-decoration: line-through; }
+.write { display: grid; grid-template-columns: 1fr auto; gap: 2cqw; } .write input { min-width: 0; width: 100%; border: 0; background: #fff; color: var(--ink); font-weight: 900; font-size: 7cqw; text-align: center; padding: 2cqw; } .write button { border: 0; background: var(--ink); color: #fff; font-weight: 900; padding: 0 5cqw; }
+.rest { text-align: center; align-items: center; padding-top: 16cqw !important; } .rest h1 { font: 400 13cqw/1.15 var(--logo); } .rest p { font-size: 5.4cqw; } .rest img { position: absolute; left: 50%; bottom: 0; height: 78cqh; width: auto; transform: translate(-50%, 34%); transition: transform .5s cubic-bezier(.6, -.25, .8, .6); } .rest.fire img { transform: translate(-50%, -190%); }
+@media (prefers-reduced-motion: reduce) { #pen, .rest img { transition: none; } }
