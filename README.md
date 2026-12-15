@@ -2,8 +2,8 @@
 
 코드를 먹어서 고장 낸 괴물 먹보를, 반 전체가 코드를 고쳐서 물리치는 코딩 놀이예요. [한글 파괴 몬스터](https://github.com/yys10413400/korean-monster-battle)의 코딩판이에요. 큰 화면에는 괴물과 코드가 나오고 학생은 각자 태블릿이나 폰으로 답해요.
 
-- **선생님 화면**: `host.html` (교실 큰 화면)
-- **학생 화면**: `index.html` (QR을 찍거나 방 번호를 넣고 들어와요. 이름은 쓰지 않아요)
+- **선생님 화면**: https://yys10413400.github.io/code-monster-battle/host.html (교실 큰 화면)
+- **학생 화면**: https://yys10413400.github.io/code-monster-battle/ (QR을 찍거나 방 번호를 넣고 들어와요. 이름은 쓰지 않아요)
 
 ## 한 판
 
