@@ -101,7 +101,7 @@ function bot(p, v) {
   if (v.v === 'q') say({ t: 'ans', s: Math.random() < .62 ? 1 : Math.random() < .7 ? (level === 1 ? .4 : .6) : 0 }, 2500, 7000);
   if (v.v === 'pick') say({ t: 'pick', i: Math.random() * G.cands.length | 0 }, 1200, 4000);
   if (v.v === 'tap') { const f = () => { if (stepNo !== n || G?.phase !== 'tap') return; onTap(p, { n, c: (p.c = (p.c || 0) + 1) }); p.tm = setTimeout(f, 110 + Math.random() * 170); }; p.c = 0; p.tm = setTimeout(f, 300 + Math.random() * 600); }
-  if (v.v === 'judge') say({ t: 'judge', ok: Math.random() < .4 }, 900, 2500);
+  if (v.v === 'judge') say({ t: 'judge', ok: Math.random() < .7 ? G.ok : !G.ok }, 900, 2500);
 }
 function toggleBots() {
   if (players.some(p => p.bot)) { players.forEach(p => clearTimeout(p.tm)); players = players.filter(p => !p.bot); }
@@ -211,7 +211,7 @@ function howTo() {
     [pic('hammer'), '마무리해요', `선생님에게 고장 난 코드를 쏘는 필살기 ${SHOTS}번, 그다음에 다 같이 뿅망치!`]];
   dlg.className = 'howto';
   dlg.innerHTML = `<div><h2>게임 방법</h2><ol>${steps.map(([p, h, t], i) => `<li><div class="pic">${p}</div><h3>${i + 1}. ${h}</h3><p>${t}</p></li>`).join('')}</ol>
-    <ul class="tip"><li>선생님은 화면의 빨간 단추나 Enter 키로 다음 장면으로 넘어가요. 코드가 실행되는 동안 누르면 빨리 지나가요.</li><li>필살기에서는 선생님이 ${FIX_SEC}초 안에 말로 고쳐요. 못 고치면 몬스터가 크게 맞아요.</li><li>수업 전에 '연습 친구 12명과 해 보기'로 혼자 미리 해 볼 수 있어요.</li></ul><button class="go">알겠어요</button></div>`;
+    <ul class="tip"><li>선생님은 화면의 빨간 단추나 Enter 키로 다음 장면으로 넘어가요. 코드가 실행되는 동안 누르면 빨리 지나가요.</li><li>필살기에서는 선생님이 ${FIX_SEC}초 안에 답을 눌러요. 일부러 틀려서 학생들을 속여 봐도 좋아요.</li><li>수업 전에 '연습 친구 12명과 해 보기'로 혼자 미리 해 볼 수 있어요.</li></ul><button class="go">알겠어요</button></div>`;
   $('.go', dlg).onclick = () => dlg.close(); dlg.showModal();
 }
 function pickQuestions(done) {
@@ -287,7 +287,7 @@ const bite = (q, v) => q.say[v].split(/, 그다음 | \(/)[0]; // 괴물이 먹�
 // 4. 정답 장면: 바른 명령이 코드에 들어가고, 무엇이 왜 바뀌었는지 보여 줘요
 function reveal(q, v, o, won) {
   page(q, { v: 1, fresh: true, show: false, ...o }); Monster.scene('ans');
-  const y = $('#why'), [bad, good] = [q.say[v], q.say[1]]; y.innerHTML = `<p class="chg" style="--w:${Math.max(widthOf(bad) * .8, widthOf(good))}"><s>${esc(bad)}</s><b>${esc(good)}</b></p><p>${esc(q.why)}</p>${q.also ? `<p class="also">${esc(q.also)}</p>` : ''}`;
+  const y = $('#why'), [bad, good] = [q.say[v] ?? v, q.say[1]]; y.innerHTML = `<p class="chg" style="--w:${Math.max(widthOf(bad) * .8, widthOf(good))}"><s>${esc(bad)}</s><b>${esc(good)}</b></p><p>${esc(q.why)}</p>${q.also ? `<p class="also">${esc(q.also)}</p>` : ''}`;
   if (!won) return;
   const b = $$('#code .new'), el = b[0]; b.forEach(x => x.classList.add('wait')); y.classList.add('wait');
   Monster.give(b.map(x => x.textContent).join('  '), el, parseFloat(getComputedStyle(el).fontSize) * 1600 / $('#stage').clientWidth, () => { b.forEach(x => x.classList.remove('wait')); y.classList.remove('wait'); });
@@ -297,11 +297,11 @@ function reveal(q, v, o, won) {
 function finale() {
   stepNo++; G.phase = 'intro'; G.open = false; bar('');
   setAll({ v: 'wait', msg: '이번에는 우리가 고장 낼 차례예요' });
-  title('ask', { lead: '마지막 필살기', text: '이제 선생님이 고칠 차례', hint: `고장 난 코드를 골라 선생님에게 쏘세요. 선생님이 ${FIX_SEC}초 안에 못 고치면 괴물이 크게 맞아요.`, btn: '필살기 시작', fn: shot });
+  title('ask', { lead: '마지막 필살기', text: '이제 선생님이 고칠 차례', hint: `고장 난 코드를 골라 선생님에게 쏘세요. 선생님이 틀렸을 때 알아채면 괴물이 크게 맞아요.`, btn: '필살기 시작', fn: shot });
 }
 function shot() {
   G.shot++; stepNo++; G.phase = 'pick'; G.open = true;
-  const rest = [...shuffle(BANK[level].filter(q => !G.seen.includes(q.id))), ...shuffle(BANK[level].filter(q => G.seen.includes(q.id)))];
+  const rest = [...shuffle(BANK[level].filter(q => !G.seen.includes(q.id))), ...shuffle(BANK[level].filter(q => G.seen.includes(q.id)))].filter(q => level !== 2 || !q.say.some(s => /반복 [안밖]/.test(s))); // 안팎으로 옮기는 문제는 망가뜨린 모습마다 고치는 말이 달라져서 빼요
   // 3~4학년은 바른 코드를 어떻게 망가뜨릴지 골라요. 다른 학년은 어떤 고장 난 코드를 쏠지 골라요
   G.cands = level === 2 ? shuffle([0, 2, 3]).map(v => ({ id: rest[0].id, v })) : rest.slice(0, 3).map(q => ({ id: q.id, v: 0 }));
   bar(`필살기 ${G.shot}번째 / 모두 ${SHOTS}번`);
@@ -309,29 +309,39 @@ function shot() {
   setAll({ v: 'pick', n: stepNo, end, cands: G.cands });
   title('ask', { lead: '내 화면에서 골라요', text: level === 2 ? '어떻게 망가뜨릴까요?' : '어떤 코드를 쏠까요?', hint: '선생님이 못 고칠 것 같은 걸로 골라요.', btn: '쏘기', fn: fix });
 }
+// 선생님이 큰 화면에서 답을 눌러요. 일부러 틀려서 학생들을 속여도 돼요. 답은 1~4학년이면 보기 번호, 5~6학년이면 칸에 넣을 값
 function fix() {
   next = null;
   const votes = G.cands.map((_, i) => players.filter(p => p.ans === i).length);
-  const c = G.cands[shuffle(votes.map((v, i) => [v, i])).sort((a, b) => b[0] - a[0])[0][1]];
+  const c = G.cands[shuffle(votes.map((v, i) => [v, i])).sort((a, b) => b[0] - a[0])[0][1]], q = byId(c.id);
   G.colors = players.filter(p => p.ans != null).map(p => p.color);
-  stepNo++; G.phase = 'fix'; G.open = false; G.c = c; G.q = byId(c.id); G.seen.push(c.id);
+  stepNo++; G.phase = 'fix'; G.open = false; G.c = c; G.q = q; G.pick = null; G.ok = false; G.seen.push(c.id);
   setAll({ v: 'wait', msg: '선생님이 고치는 중이에요. 쉿!' });
-  page(G.q, { v: c.v, msg: '선생님, 바르게 고쳐서 크게 말해 주세요', btn: '답 보기', fn: judge });
-  clock(FIX_SEC, () => { if (G?.phase === 'fix') judge(); });
+  const list = shuffle(level === 3 ? [q.right, ...q.trap] : level === 2 ? [0, 1, 2, 3].filter(v => v !== c.v) : [0, 1]);
+  page(q, { v: c.v, mark: true, msg: '선생님, 바른 답을 눌러 주세요' });
+  $('#act').innerHTML = `<div class="picks">${list.map(x => `<button>${esc(level === 3 ? x : q.say[x]).replace(', 그다음 ', '<br>')}</button>`).join('')}</div>`;
+  $$('.picks button').forEach((b, i) => b.onclick = () => { if (G?.phase === 'fix' && Date.now() > lock) judge(list[i]); });
+  clock(FIX_SEC, () => { if (G?.phase === 'fix') hit(); });
 }
-function judge() {
-  next = null; stepNo++; G.phase = 'judge'; G.open = true; clock(0); Sound.hush();
-  setAll({ v: 'judge', n: stepNo, id: G.q.id });
-  reveal(G.q, G.c.v, { msg: '선생님이 맞게 고쳤나요? 내 화면에서 골라요', btn: '결과 보기', fn: hit });
+function judge(x) {
+  const q = G.q, o = level === 3 ? { put: x } : { v: x };
+  stepNo++; G.phase = 'judge'; G.open = true; G.pick = x; G.ok = x === (level === 3 ? q.right : 1); clock(0); Sound.hush();
+  setAll({ v: 'judge', n: stepNo, id: q.id, put: o.put, v2: o.v });
+  page(q, { ...o, mark: true, msg: '선생님이 고친 코드예요. 맞았을까요, 틀렸을까요?', btn: '정답 보기', fn: hit });
 }
+// 학생들이 맞게 알아챘는지 저마다 알려 줘요
+function tell() {
+  G.view = { v: 'wait', msg: '큰 화면을 봐요' };
+  players.forEach(p => { const a = p.ans; p.ans = null; p.view = { ...G.view, ...(a != null && { msg: !!a === G.ok ? '잘 알아챘어요!' : '앗, 속았어요!' }) }; push(p); });
+}
+// 선생님이 틀린 것을 반 이상이 알아채면 크게 맞아요. 시간 안에 못 골랐을 때도 크게 맞아요
 function hit() {
-  const yes = players.filter(p => p.ans === 1).length, no = players.filter(p => p.ans === 0).length;
-  const miss = no > yes, k = Math.max(0, Math.min(Monster.count - 3, miss ? 4 : 1)); // 뿅망치로 되찾을 블록은 남겨 둬요
-  stepNo++; G.phase = 'hit'; G.open = false;
-  setAll({ v: 'wait', msg: miss ? '크게 맞혔어요!' : '선생님이 막았어요' });
-  const last = G.shot >= SHOTS || Monster.count - k <= 3;
-  attack({ r: miss ? .7 : .2, k, colors: G.colors.length ? G.colors : [0] }, () => reveal(G.q, G.c.v, {
-    msg: `${miss ? '선생님이 못 고쳤어요!' : '선생님이 막았어요.'} ${k ? `블록 ${k}개가 떨어졌어요` : '이제 뿅망치 차례예요'}`, btn: last ? '뿅망치 꺼내기' : '다음 필살기', fn: last ? hammer : shot }));
+  const yes = players.filter(p => p.ans === 1).length, no = players.filter(p => p.ans === 0).length, late = G.pick === null;
+  const big = late || !G.ok && no > 0 && no >= yes, k = Math.max(0, Math.min(Monster.count - 3, big ? 4 : 1)); // 뿅망치로 되찾을 블록은 남겨 둬요
+  next = null; stepNo++; G.phase = 'hit'; G.open = false; tell();
+  const last = G.shot >= SHOTS || Monster.count - k <= 3, why = late ? '선생님이 시간 안에 못 고쳤어요!' : G.ok ? '선생님이 맞게 고쳤어요.' : big ? `선생님이 틀렸어요! ${no}명이 알아챘어요.` : '선생님이 틀렸는데 속았어요.';
+  attack({ r: big ? .7 : .2, k, colors: G.colors.length ? G.colors : [0] }, () => reveal(G.q, late || G.ok ? G.c.v : level === 3 ? String(G.pick) : G.pick, {
+    msg: `${why} ${k ? `블록 ${k}개가 떨어졌어요` : '이제 뿅망치 차례예요'}`, btn: last ? '뿅망치 꺼내기' : '다음 필살기', fn: last ? hammer : shot }));
 }
 
 /* ---------- 뿅망치: 다 같이 화면을 두드려 키워요 ---------- */

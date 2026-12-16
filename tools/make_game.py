@@ -165,9 +165,44 @@ SHOW = {
 ALSO = {'3-01': "점수가 자연수라면 '9 초과'라고 써도 맞아요.", '3-02': "키가 자연수라면 '119 이하'라고 써도 맞아요.", '3-03': "나이가 자연수라면 '13 미만'이라고 써도 맞아요.", '3-13': '240도를 돌아도 반대쪽으로 같은 삼각형이 그려져요.'}
 
 
+# 필살기에서 선생님에게 나오는 틀린 보기 (5~6학년)
+TRAP = {
+    '3-01': ['미만', '이하'],
+    '3-02': ['이상', '초과'],
+    '3-03': ['이상', '초과'],
+    '3-04': ['아니면', '그래서'],
+    '3-05': [2, 3],
+    '3-06': [3, 0],
+    '3-07': [3, 6],
+    '3-08': [2, 3],
+    '3-09': [2, 3],
+    '3-10': ['괴물', '시간'],
+    '3-11': [1, 4],
+    '3-12': [2, 5],
+    '3-13': [90, 45],
+    '3-14': [2, 3],
+    '3-15': [3, 6],
+    '3-16': [7, 10],
+    '3-17': [2, 9],
+    '3-18': [80, 100],
+    '3-19': ['큰 수', '합'],
+    '3-20': [1, 4],
+}
+
+
+def trap(d):  # 보기를 넣고 정말 돌려 봐서, 틀린 값이 맞는지 확인해요
+    for x in TRAP[d['id']]:
+        a = list(d['atoms']); assert x not in (a[d['hole']], d['rightv']), d['id']; a[d['hole']] = x
+        try: ok = all(d['f'](a, i) == w for i, w in d['tests3'])
+        except (KeyError, ValueError, IndexError): ok = False  # 없는 명령
+        assert not ok, (d['id'], x)
+    return TRAP[d['id']]
+
+
 def hard(d):
     a = list(d['atoms']); r = a[:]; r[d['hole']] = d['rightv']; id = d['id']
     q = dict(tpl=d['tpl'].split('\n'), atoms=a, hole=d['hole'], right=d['rightv'], say=[str(a[d['hole']]), str(d['rightv'])])
+    q['trap'] = trap(d)
     if d['alts']: q['alt'], q['also'] = [list(x) for x in d['alts']], ALSO[id]
     if id in ('3-13', '3-15'):
         q['kind'], f = 'grid', poly if id == '3-13' else far; q['run'] = [f(d, a), f(d, r)]
@@ -200,7 +235,7 @@ assert {d['id'] for d in ALL if d.get('alts')} == set(ALSO)
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 with open('js/questions.js', 'w', encoding='utf8', newline='\n') as f:
     f.write('// tools/make_game.py가 만든 파일이에요. 문제를 고칠 때는 tools/bank.py를 고치고 다시 만들어 주세요.\n'
-            '// code 고장 난 코드, 바른 코드, 다른 보기 / say 그 이름 / mark 틀린 줄 / fix 고친 줄 / run 실행 과정(고장, 바름)\nconst BANK = {\n')
+            '// code 고장 난 코드, 바른 코드, 다른 보기 / say 그 이름 / mark 틀린 줄 / fix 고친 줄 / run 실행 과정(고장, 바름) / trap 필살기에서 선생님에게 나오는 틀린 보기\nconst BANK = {\n')
     for k, v in bank.items(): f.write(f'  {k}: [\n' + ''.join('    ' + json.dumps(q, ensure_ascii=False, separators=(',', ':')) + ',\n' for q in v) + '  ],\n')
     f.write('};\n')
 from collections import Counter

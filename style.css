@@ -61,6 +61,10 @@ h1, h2 { font-weight: 900; line-height: 1.2; text-wrap: balance; }
 #code :is(.in, .rep) { display: grid; gap: .7cqw; } #code .in { padding-left: 2.6cqw; } #code .rep { border-left: 1.1cqw solid var(--ink); border-bottom: .9cqw solid var(--ink); padding-bottom: .7cqw; } #code .rep > .in { padding-left: 1.5cqw; }
 #code .b.now { background: var(--ink); color: #fff; } #code .b.new { color: var(--blue); border-color: var(--blue); } #code .b.new.now { background: var(--blue); color: #fff; }
 .chip { font-weight: 900; } #code .chip.new { color: var(--blue); } #code .now .chip.new { color: #9fc0ff; } #code .wait { visibility: hidden; }
+#code .mark { background: #ffe08a; }
+/* 필살기: 선생님이 누르는 답 */
+.picks { display: flex; gap: 1cqw; } .picks button { border: .25cqw solid var(--ink); background: #fff; font-weight: 900; font-size: 2.3cqw; line-height: 1.2; padding: .7cqw 1.2cqw; min-width: 9cqw; white-space: nowrap; } .picks button:hover { background: var(--ink); color: #fff; }
+#low:has(.picks) #clock { position: absolute; left: 41cqw; top: .4cqw; width: 16cqw; } /* 시계는 안내 글 옆에 */
 /* 모눈 */
 #grid { transition: opacity .25s; } #grid .cell { stroke: #b9b0a0; stroke-width: 3; fill: none; } #grid .path { fill: none; stroke: var(--ink); stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; } #grid .path.miss { stroke: var(--red); } #grid .path.hit { stroke: var(--blue); }
 #grid text { font-family: 'Noto Sans KR', NanumSquareRound, sans-serif; font-weight: 900; text-anchor: middle; } #grid .pud { fill: #2f86ff; } #grid .rip { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; } #grid .star { fill: #ffb800; stroke: var(--ink); stroke-width: 7; stroke-linejoin: round; }

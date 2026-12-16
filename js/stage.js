@@ -6,9 +6,9 @@ const Board = (() => {
 
   /* ---------- 코드 ---------- */
   // v: 0 고장 난 코드, 1 바른 코드, 2~3 다른 보기. fresh면 고친 곳을 파랗게
-  function code(v, fresh) {
-    const lines = q.tpl || q.code[v], vals = q.tpl && (v === 1 ? right(q) : q.atoms), isNew = n => fresh && !q.tpl && q.fix.includes(n);
-    $('#code').innerHTML = codeHTML(lines, (n, t) => `<div class="b ${isNew(n) ? 'new' : ''}" data-i="${n}"><span>${vals ? slot(t, vals, (x, i) => `<b class="chip ${fresh && i === q.hole ? 'new' : ''}">${esc(x)}</b>`) : esc(t)}</span></div>`);
+  function code(v, fresh, mark, put) { // mark: 선생님이 고치는 곳, put: 선생님이 칸에 넣은 값
+    const lines = q.tpl || q.code[v], vals = q.tpl && (v === 1 ? right(q) : put != null ? q.atoms.map((x, i) => i === q.hole ? put : x) : q.atoms), isNew = n => fresh && !q.tpl && q.fix.includes(n), cls = mark ? 'mark' : 'new';
+    $('#code').innerHTML = codeHTML(lines, (n, t) => `<div class="b ${isNew(n) ? cls : ''}" data-i="${n}"><span>${vals ? slot(t, vals, (x, i) => `<b class="chip ${fresh && i === q.hole ? cls : ''}">${esc(x)}</b>`) : esc(t)}</span></div>`);
     // 줄이 많거나 길면 글자를 줄여요. 그래도 교실 뒤에서 읽히게 2.1 아래로는 안 내려가고, 넘치면 줄이 바뀌어요
     const plain = plainLines(q, v), wide = Math.max(...plain.map(l => widthOf(l.trim()) + depth(l) * 1.1)), reps = plain.filter(l => /(반복하기|때마다)$/.test(l)).length;
     $('#code').style.setProperty('--fs', Math.max(2.1, Math.min(3.1, 41 / wide, ((32 - reps * 1.6) / plain.length - .7) / 1.75)) + 'cqw');
@@ -49,8 +49,8 @@ const Board = (() => {
   }
 
   /* ---------- 그리기와 실행 ---------- */
-  function draw(nq, { v = 0, fresh = false, show = true } = {}) {
-    gen++; q = nq; $('#goal').textContent = q.goal; $('#goal').classList.toggle('small', q.goal.length > 34); code(v, fresh); $('#grid').innerHTML = ''; $('#pen').hidden = !(show && q.kind === 'grid'); panel(show);
+  function draw(nq, { v = 0, fresh = false, show = true, mark = false, put } = {}) {
+    gen++; q = nq; $('#goal').textContent = q.goal; $('#goal').classList.toggle('small', q.goal.length > 34); code(v, fresh || mark, mark, put); $('#grid').innerHTML = ''; $('#pen').hidden = !(show && q.kind === 'grid'); panel(show);
     Monster.scene(!show ? 'test' : q.kind === 'grid' ? 'grid' : q.kind === 'steps' ? 'steps' : q.kind === 'rows' && q.run[0].length > 4 ? 'low' : 'test'); if (show && q.kind === 'grid') grid();
   }
   // 실행. 끝까지 갔으면 true, 다른 장면으로 넘어갔으면 false

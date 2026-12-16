@@ -194,8 +194,9 @@ function pick(v) {
   else show(`<p class="ask">선생님에게 쏠 고장 난 코드를 골라요</p>${opts(v.cands.map(c => byId(c.id).goal.split(/(?<=요\.) /)[0]))}`, 'q one');
   $$('.opt').forEach((b, i) => b.onclick = () => sendPick({ t: 'pick', n: v.n, i }));
 }
-function judge(v) {
-  const q = byId(v.id); sheet(q, rightCode(q), `<p class="ask">선생님이 맞게 고쳤나요?</p>${q.also ? `<p class="also">${esc(q.also)}</p>` : ''}${opts(['맞게 고쳤어요', '못 고쳤어요'])}`);
+function judge(v) { // 선생님이 고친 코드. 고친 곳에 색칠해요
+  const q = byId(v.id), code = q.tpl ? codeHTML(q.tpl, (n, t) => `<div class="b"><span>${slot(t, q.atoms.map((x, i) => i === q.hole ? v.put : x), (x, i) => `<b class="chip ${i === q.hole ? 'spot' : ''}">${esc(x)}</b>`)}</span></div>`) : codeHTML(q.code[v.v2], (n, t) => `<div class="b ${q.fix.includes(n) ? 'spot' : ''}">${esc(t)}</div>`);
+  sheet(q, code, `<p class="ask">선생님이 고친 코드예요. 맞았을까요?</p>${opts(['맞았어요', '틀렸어요'])}`);
   $$('.opt').forEach((b, i) => b.onclick = () => sendPick({ t: 'judge', n: v.n, ok: i === 0 }));
 }
 
