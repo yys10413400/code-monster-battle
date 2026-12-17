@@ -88,9 +88,10 @@ h1, h2 { font-weight: 900; line-height: 1.2; text-wrap: balance; }
 /* 아래 줄 */
 #low { position: absolute; left: 3cqw; bottom: 1.8cqw; width: 70cqw; }
 #msg { font-weight: 900; font-size: 2.7cqw; line-height: 1.3; margin-bottom: .7cqw; } #msg.miss { color: var(--red); } #msg.hit { color: var(--blue); }
+#msg .do { display: block; color: var(--ink); font-size: 2.1cqw; line-height: 1.2; } #low:has(.do) { bottom: .9cqw; } #low:has(.do) #msg { margin-bottom: .4cqw; line-height: 1.15; }
 #bar, #act { display: flex; align-items: center; gap: 1.4cqw; } #act:empty { display: none; }
 #act .go { padding: .7cqw 2cqw; font-size: 2.4cqw; min-width: 15cqw; white-space: nowrap; } #act .go.hot { box-shadow: 0 0 0 .3cqw var(--paper), 0 0 0 .8cqw var(--ink); }
-#cnt { font-size: 2.1cqw; white-space: nowrap; } #cnt:empty { display: none; } #more { white-space: nowrap; } #more .text { font-size: 1.8cqw; padding: .7cqw; }
+#cnt { font-size: 2.1cqw; white-space: nowrap; } #cnt:empty { display: none; } #more, #skip { white-space: nowrap; } #more:has(~ #skip:not([hidden])) .text:nth-last-child(2) { display: none; } #skip, #more .text { font-size: 1.8cqw; padding: .7cqw; }
 #clock { display: flex; align-items: center; gap: .8cqw; flex: 1; min-width: 8cqw; } #clock[hidden] { display: none; }
 #clock span { flex: 1; height: 1.8cqw; background: var(--ink); padding: .35cqw; } #clock span::before { content: ''; display: block; height: 100%; background: var(--red); transform-origin: left; transform: scaleX(var(--k)); }
 #clock b { font: 900 3cqw/1 'Noto Sans KR', NanumSquareRound, sans-serif; min-width: 1.3em; font-variant-numeric: tabular-nums; } #clock.hurry b { color: #d62a0b; }
@@ -177,6 +178,14 @@ dialog .go { padding: .7em 1.4em; }
 .opt::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--ink); clip-path: polygon(0 0, 1.4rem 0, 1.8rem .5rem, 3.4rem .5rem, 3.8rem 0, 100% 0, 100% calc(100% - .5rem), 3.8rem calc(100% - .5rem), 3.4rem 100%, 1.8rem 100%, 1.4rem calc(100% - .5rem), 0 calc(100% - .5rem)); }
 .opt:active::before { background: #3a3a40; } .opt.ok { color: var(--blue); } .opt.ok::before { background: #fff; } .opt.no { opacity: .5; text-decoration: line-through; }
 .side .also { text-align: center; font-size: 1.1rem; margin: .5rem 0 1rem; }
+/* 할 일: 찾기, 고치기 */
+.steps { list-style: none; padding: 0; display: flex; justify-content: center; gap: .5rem; margin-bottom: .5rem; counter-reset: s; }
+.steps li { counter-increment: s; font-size: 1.15rem; font-weight: 900; line-height: 1; padding: .45rem .9rem; border: 3px solid currentColor; opacity: .8; } .steps li::before { content: counter(s) ' '; } .steps .ok::before { content: '✓ '; }
+.steps .now { background: #fff; color: var(--ink); border-color: #fff; opacity: 1; } .student[data-c="2"] .steps .now { background: var(--ink); color: #fff; border-color: var(--ink); }
+#note { white-space: pre-line; } #note.tip { background: none; color: inherit; }
+.student input::placeholder { color: #77736c; font-size: .75em; }
+@media (orientation: landscape) { .typing .steps { display: none; } }
+@media (orientation: portrait), (max-height: 700px) { .fixing .steps { display: none; } } /* 자리가 모자라면 안내 글만 */
 .write { display: grid; gap: .6rem; grid-template-columns: 1fr auto; margin-top: .6rem; } .write .btn { padding: .5rem 1.1rem; } .typing .side { margin-top: 0; } .typing #note { min-height: 3rem; margin: .6rem 0 0; } /* 글자판이 아래를 가려서 위로 붙여요 */
 .student input { border: 4px solid var(--ink); border-radius: 0; padding: .6rem .8rem; background: #fff; color: var(--ink); min-width: 0; width: 100%; font-weight: 900; font-size: 1.9rem; text-align: center; }
 .student .mid input { width: 8em; font-size: 2rem; letter-spacing: .1em; }
@@ -200,6 +209,7 @@ input.ok { color: var(--blue) !important; } input.no { text-decoration: line-thr
   .opt { font-size: max(1.15rem, min(2rem, calc((47vw - 6rem) / var(--n, 1)))); } .q.one .opt { font-size: min(1.7rem, calc(43rem / var(--n, 1))); }
   #app.q.typing { align-content: start; padding-top: .6rem; } .typing .side { justify-content: start; } .typing .mini { gap: .3rem; font-size: min(1.4rem, calc((53vw - 5.6rem) / var(--w))); } .typing .mini .b { min-height: 1.8em; } .typing .task { font-size: 1.25rem; }
 }
+@media (orientation: landscape) and (max-height: 640px) { #app.q:not(.one, .typing) { padding-block: .4rem .5rem; } }
 @media (orientation: landscape) and (max-height: 520px) {
   .mini { --r: calc((100vh - 7rem) / var(--l) - .25rem); gap: .25rem; font-size: min(1.1rem, calc((53vw - 5.6rem) / var(--w)), calc(var(--r) / 1.9)); } .mini .b { min-height: 1.9em; line-height: 1.15; padding-block: .1em; } .mini button.chip { min-height: 1.7rem; margin-block: 0; } .task { font-size: 1.1rem; } .work { gap: .5rem; } .mini button.b { min-height: max(1.9em, min(2.2rem, var(--r))); } .ask { font-size: 1.1rem; } .opt { min-height: 3.2rem; font-size: max(1rem, min(1.2rem, calc((47vw - 6rem) / var(--n, 1)))); padding: .4rem 1rem .8rem 1.2rem; } #note { min-height: 2.4rem; margin: .2rem 0 .4rem; padding: .2rem .6rem; font-size: 1.05rem; }
   .bay h1 { font-size: 2.2rem; } .bay #sub { font-size: 1.1rem; margin-top: .2rem; } .cup { display: none; } .smash b { font-size: 2rem; } .smash i { font-size: 3rem; }

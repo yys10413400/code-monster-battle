@@ -21,7 +21,7 @@ addEventListener('resize', fitScreen); fitScreen();
 
 /* ---------- 접속 ---------- */
 // 먼저 Firebase를 거쳐 들어가 보고, 안 되면 기기끼리 바로 이어 봐요
-let link = null;
+let link = null, direct1st = false; // direct1st: 저장소 길로는 들어갔는데 선생님이 대답이 없어서, 이번에는 바로 이어 봐요
 function leave() { const l = link; link = null; conn = null; clearTimeout(retryT); l?.stop.forEach(f => { try { f(); } catch { } }); }
 function connect() {
   leave(); const L = link = { stop: [] }, live = () => link === L;
@@ -29,9 +29,11 @@ function connect() {
   const use = c => {
     if (!live()) return c.close();
     conn = c; tries = 0; why = ''; lastPong = Date.now(); document.body.classList.remove('off');
-    c.on('data', m => { if (live()) { lastPong = Date.now(); onMsg(m); } });
+    let heard = false; c.on('data', m => { if (live()) { heard = true; lastPong = Date.now(); onMsg(m); } });
+    if (c.relay) { const w = setTimeout(() => { if (live() && !heard) { direct1st = true; connect(); } }, 7000); L.stop.push(() => clearTimeout(w)); }
     c.on('close', () => again()); c.start?.(); c.send({ t: 'hello', g: GAME, id: ID });
   };
+  if (direct1st) { direct1st = false; return direct(L, live, again, use); }
   let late = false; const t = setTimeout(() => { late = true; direct(L, live, again, use); }, 9000);
   L.stop.push(() => clearTimeout(t));
   Relay.join(code).then(c => { clearTimeout(t); if (late || !live()) return c.close(); L.stop.push(() => c.close()); use(c); },
@@ -119,7 +121,7 @@ function done(s, n) {
   b.onclick = e => { if (!e.detail) lock(); }; // 키보드나 화면 읽기 기능으로 누를 때
 }
 const fire = t => { bay('발사!', t, 'loaded'); void app.offsetWidth; app.classList.add('fire'); navigator.vibrate?.(80); };
-const note = t => { const n = $('#note'); n.textContent = t; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); };
+const note = t => { const n = $('#note'); n.textContent = t; n.classList.remove('pop', 'tip'); void n.offsetWidth; n.classList.add('pop'); };
 
 // 보기는 명령 블록 모양. 글이 길면 작게
 const opts = a => `<div class="opts" style="--n:${Math.max(...a.map(widthOf))}">${a.map(t => `<button class="opt">${esc(t)}</button>`).join('')}</div>`;
@@ -127,20 +129,25 @@ const opts = a => `<div class="opts" style="--n:${Math.max(...a.map(widthOf))}">
 const sheet = (q, code, side, cls = '') => { const L = plainLines(q); show(`<div class="work"><p class="task">${esc(q.goal)}</p><div class="mini" style="--w:${Math.max(...L.map(l => widthOf(l.trim()) + depth(l) * 1.2))};--l:${L.length}">${code}</div></div><div class="side">${side}</div>`, 'q ' + cls); };
 
 /* ---------- 문제 ---------- */
+// 지금 할 일이 몇 번째인지. 찾기, 고치기 두 단계일 때만 보여요
+const steps = n => `<ol class="steps" aria-label="할 일"><li class="${n === 1 ? 'now' : 'ok'}">찾기</li><li class="${n === 2 ? 'now' : ''}">고치기</li></ol>`;
 function question(v) {
   const q = byId(v.id); if (!q) return rest('화면을 새로 고쳐 주세요', '새 문제가 들어왔어요');
-  const L = +q.id[0]; let miss = 0;  // 한 번 틀리면 도움말, 두 번 틀리면 이번 공격은 쉬어요
+  const L = +q.id[0]; let miss = 0, found = false;  // 한 번 틀리면 도움말, 두 번 틀리면 이번 공격은 쉬어요
   const live = () => view === v;     // 시간이 끝나 화면이 바뀌었으면 아무것도 안 해요
   const later = (f, ms) => setTimeout(() => live() && f(), ms);
   // 둘 중에 고르는 1~2학년은 한 번 틀리면 답이 보이니까 다시 쏘는 힘을 조금 더 줄여요
   const fin = s => { if (!send({ t: 'ans', n: v.n, s })) { key = ''; return; } key = ''; done(s, v.n); };
   const right = () => later(() => fin(!miss ? 1 : L === 1 ? .4 : .6), 450);
-  const wrong = () => { miss++; if (miss >= 2) later(() => fin(0), 600); else note(q.hint); };
-  const ask = (t, more) => `<p class="ask">${t}</p><p id="note" role="status"></p>${more || ''}`;
+  const wrong = () => { miss++; if (miss >= 2) later(() => fin(0), 600); else note('아직 아니에요. 한 번 더!\n' + q.hint); };
+  // 처음에는 실행했을 때 무엇이 잘못됐는지 알려 줘요. 틀리면 그 자리에 도움말이 나와요
+  const boom = `<p id="note" class="tip" role="status">실행했더니\n${esc(q.boom)}</p>`;
+  const ask = (t, more, n) => `${n ? steps(n) : ''}<p class="ask">${t}</p>${boom}${more || ''}`;
+  const here = t => found ? `찾았어요! 색칠한 ${t}` : `색칠한 ${t.replace(/[을를]$/, x => x === '을' ? '이' : '가')} 틀렸어요.`;
   const block = (n, html, spot) => `<div class="b ${spot ? 'spot' : ''}">${html}</div>`;
 
   function choose() {
-    sheet(q, codeHTML(q.code[0], (n, t) => block(n, esc(t), q.mark.includes(n))), ask('바른 명령을 골라요', opts(shuffle(L === 1 ? q.say.slice(0, 2) : q.say.slice(1)))));
+    sheet(q, codeHTML(q.code[0], (n, t) => block(n, esc(t), q.mark.includes(n))), ask(found ? '찾았어요! 바르게 고친 명령을 골라요' : '색칠한 명령이 틀렸어요. 바른 명령을 골라요', opts(shuffle(L === 1 ? q.say.slice(0, 2) : q.say.slice(1))), L === 1 ? 0 : 2), 'fixing');
     if (miss) note(q.hint);
     const all = $$('.opt'), stop = () => all.forEach(x => x.disabled = true);
     all.forEach(b => b.onclick = () => {
@@ -149,29 +156,29 @@ function question(v) {
     });
   }
   function find() { // 3~4학년: 틀린 줄 누르기
-    sheet(q, codeHTML(q.code[0], (n, t) => `<button class="b" data-i="${n}">${esc(t)}</button>`), ask('틀린 줄을 눌러요'));
+    sheet(q, codeHTML(q.code[0], (n, t) => `<button class="b" data-i="${n}">${esc(t)}</button>`), ask('코드에서 틀린 줄을 찾아 눌러요', '', 1));
     const bs = $$('.mini .b'), spot = () => q.mark.forEach(i => bs[i].classList.add('spot'));
     bs.forEach((b, i) => b.onclick = () => {
-      if (q.mark.includes(i)) { bs.forEach(x => x.disabled = true); spot(); return later(choose, 450); }
+      if (q.mark.includes(i)) { found = true; bs.forEach(x => x.disabled = true); spot(); return later(choose, 450); }
       b.disabled = true; b.classList.add('no');
-      if (!miss) { miss = 1; note(q.hint); } // 곳을 못 찾아도 고칠 기회는 남아요
-      else { bs.forEach(x => x.disabled = true); spot(); note('색칠한 줄이 이상해요'); later(choose, 1100); }
+      if (!miss) { miss = 1; note('여기는 맞아요. 다른 곳을 눌러요\n' + q.hint); } // 곳을 못 찾아도 고칠 기회는 남아요
+      else { bs.forEach(x => x.disabled = true); spot(); note('틀린 줄은 여기예요. 이제 고쳐 봐요'); later(choose, 1500); }
     });
   }
   const chips = chip => codeHTML(q.tpl, (n, t) => block(n, `<span>${slot(t, q.atoms, chip)}</span>`));
   function findChip() { // 5~6학년: 틀린 칸 누르기
-    sheet(q, chips((x, i) => `<button class="chip" data-i="${i}">${esc(x)}</button>`), ask('틀린 칸을 눌러요'));
+    sheet(q, chips((x, i) => `<button class="chip" data-i="${i}">${esc(x)}</button>`), ask('검은 칸 중에서 틀린 칸을 찾아 눌러요', '', 1));
     const bs = $$('.mini .chip'), fixable = i => i === q.hole || q.alt?.some(a => a[0] === i);
     bs.forEach(b => b.onclick = () => {
-      const i = +b.dataset.i; if (fixable(i)) { bs.forEach(x => x.disabled = true); b.classList.add('spot'); return later(() => write(i), 350); }
+      const i = +b.dataset.i; if (fixable(i)) { found = true; bs.forEach(x => x.disabled = true); b.classList.add('spot'); return later(() => write(i), 350); }
       b.disabled = true; b.classList.add('no');
-      if (!miss) { miss = 1; note(q.hint); }
-      else { bs.forEach(x => { x.disabled = true; x.classList.toggle('spot', +x.dataset.i === q.hole); }); note('색칠한 칸이 이상해요'); later(() => write(q.hole), 1100); }
+      if (!miss) { miss = 1; note('여기는 맞아요. 다른 곳을 눌러요\n' + q.hint); }
+      else { bs.forEach(x => { x.disabled = true; x.classList.toggle('spot', +x.dataset.i === q.hole); }); note('틀린 칸은 여기예요. 이제 고쳐 봐요'); later(() => write(q.hole), 1500); }
     });
   }
   function write(i) {
     const num = typeof q.atoms[i] === 'number';
-    sheet(q, chips((x, j) => `<b class="chip ${i === j ? 'spot' : ''}">${esc(x)}</b>`), `<p class="ask">색칠한 칸을 고쳐 써요</p><form class="write"><input id="t" aria-label="바르게 고친 것" ${num ? 'inputmode="numeric"' : ''} autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20"><button class="btn">고치기</button></form><p id="note" role="status"></p>`, 'typing');
+    sheet(q, chips((x, j) => `<b class="chip ${i === j ? 'spot' : ''}">${esc(x)}</b>`), `${q.atoms.length > 1 ? steps(2) : ''}<p class="ask">${here('칸을')} 바르게 고쳐 써요</p><form class="write"><input id="t" aria-label="바르게 고친 것" placeholder="칸에 넣을 것" ${num ? 'inputmode="numeric"' : ''} autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20"><button class="btn">고치기</button></form>${boom}`, 'typing');
     if (miss) note(q.hint);
     const t = $('#t'), btn = $('.btn'); t.focus({ preventScroll: true });
     $('form').onsubmit = e => {
@@ -191,12 +198,12 @@ const sendPick = m => { if (send(m)) { key = ''; rest('골랐어요', '큰 화�
 function pick(v) {
   const q = byId(v.cands[0].id);
   if (v.cands.every(c => c.id === q.id)) sheet(q, rightCode(q), `<p class="ask">파란 곳을 어떻게 망가뜨릴까요?</p>${opts(v.cands.map(c => q.say[c.v]))}`);
-  else show(`<p class="ask">선생님에게 쏠 고장 난 코드를 골라요</p>${opts(v.cands.map(c => byId(c.id).goal.split(/(?<=요\.) /)[0]))}`, 'q one');
+  else show(`<p class="ask">선생님이 못 고칠 것 같은 코드를 골라요</p>${opts(v.cands.map(c => byId(c.id).goal.split(/(?<=요\.) /)[0]))}`, 'q one');
   $$('.opt').forEach((b, i) => b.onclick = () => sendPick({ t: 'pick', n: v.n, i }));
 }
 function judge(v) { // 선생님이 고친 코드. 고친 곳에 색칠해요
   const q = byId(v.id), code = q.tpl ? codeHTML(q.tpl, (n, t) => `<div class="b"><span>${slot(t, q.atoms.map((x, i) => i === q.hole ? v.put : x), (x, i) => `<b class="chip ${i === q.hole ? 'spot' : ''}">${esc(x)}</b>`)}</span></div>`) : codeHTML(q.code[v.v2], (n, t) => `<div class="b ${q.fix.includes(n) ? 'spot' : ''}">${esc(t)}</div>`);
-  sheet(q, code, `<p class="ask">선생님이 고친 코드예요. 맞았을까요?</p>${opts(['맞았어요', '틀렸어요'])}`);
+  sheet(q, code, `<p class="ask">색칠한 곳이 선생님이 고친 곳이에요. 맞았을까요?</p>${opts(['맞았어요', '틀렸어요'])}`);
   $$('.opt').forEach((b, i) => b.onclick = () => sendPick({ t: 'judge', n: v.n, ok: i === 0 }));
 }
 
