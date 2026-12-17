@@ -3,10 +3,11 @@ const ROUNDS = 8;     // 한 판에 나오는 문제 수
 const START = 48;     // 몬스터가 처음에 먹고 있는 블록 수
 const HIT = 5;        // 모두 맞혔을 때 떨어지는 블록 수
 const KEEP = 3;       // 뿅망치로 뗄 블록은 이만큼 남겨요
-const EVERY = 2;      // 문제를 이만큼 풀 때마다 필살기가 나와요
+const EVERY = 4;      // 문제를 이만큼 풀 때마다 필살기가 나와요
 const PICK_SEC = 20, FIX_SEC = 15, JUDGE_SEC = 15, MAX_KIDS = 40;
-const TAP_SEC = 10;   // 뿅망치 키우는 시간
-const taps = n => Math.min(42, 12 + n * .8); // 망치를 다 키우려면 한 명이 눌러야 하는 횟수. 남은 블록이 적을수록 쉬워요
+const TAP_SEC = 20;   // 뿅망치 키우는 시간
+const RATE = { 1: 4, 2: 5, 3: 5 }; // 한 명이 1초에 이만큼까지만 세요. 몇 명이 하든, 아주 빨리 두드려도 비슷하게 걸려요
+const taps = n => Math.max(11, Math.min(15, 10 + n * .25)) * RATE[level]; // 망치를 다 키우려면 한 명이 눌러야 하는 횟수. 남은 것이 적을수록 쉬워요
 
 const root = $('#root'), dlg = $('#dlg'), qs = new URLSearchParams(location.search);
 const newCode = () => String(100000 + Math.random() * 900000 | 0);
@@ -213,7 +214,7 @@ function howTo() {
     [pic('smug'), '지켜봐요', '고장 난 코드를 실행해요. 어디에서 잘못되는지 잘 봐요.'],
     [pic('panic'), '고쳐요', answer + ' 빠르기는 상관없어요.'],
     [pic('hit'), '공격해요', `맞히면 커서를 위로 밀어 장전해요. 많이 맞힐수록 세게 때려요.`],
-    [pic('hammer'), '필살기와 뿅망치', `코드 ${EVERY}개마다 선생님에게 고장 난 코드를 쏴요. 마지막은 다 같이 뿅망치!`]];
+    [pic('hammer'), '필살기와 뿅망치', `코드 ${EVERY}개마다 선생님에게 틀린 코드를 쏴요. 끝은 뿅망치!`]];
   dlg.className = 'howto';
   dlg.innerHTML = `<div><h2>게임 방법</h2><ol>${steps.map(([p, h, t], i) => `<li><div class="pic">${p}</div><h3>${i + 1}. ${h}</h3><p>${t}</p></li>`).join('')}</ol>
     <ul class="tip"><li>선생님은 빨간 단추나 Enter 키로 넘어가요. 학생들이 모두 고르거나 시간이 끝나면 열려요.</li><li>필살기에서는 선생님이 ${FIX_SEC}초 안에 답을 눌러요. 일부러 틀려서 학생들을 속여 봐도 좋아요.</li><li>수업 전에 '연습 친구 12명과 해 보기'로 혼자 미리 해 볼 수 있어요.</li></ul><button class="go">알겠어요</button></div>`;
@@ -361,16 +362,19 @@ function hammer() {
   Monster.hammer(); say('하, 하나도 안 무섭거든?');
 }
 function tapping() {
-  stepNo++; G.phase = 'tap'; G.need = taps(Monster.count); G.power = 0; players.forEach(p => { p.taps = p.tapOld = p.tapNow = 0; });
+  stepNo++; G.phase = 'tap'; G.need = taps(Monster.count); G.power = G.told = 0; players.forEach(p => { p.taps = p.tapOld = p.tapNow = 0; });
   G.t0 = Date.now(); const end = clock(TAP_SEC, slam); setAll({ v: 'tap', n: stepNo, end });
-  title('tap', { text: '눌러요! 더 빨리!', html: '<span>눌러요! 더 빨리!</span><span class="gauge" role="img" aria-label="뿅망치 크기"><i></i></span>' });
+  title('tap', { text: '1단계! 다 같이 두드려요!', html: '<span id="grow">1단계! 다 같이 두드려요!</span><span class="gauge" role="img" aria-label="뿅망치 크기"><i></i><b></b><b></b></span>' });
 }
 function onTap(p, m) { // 학생 기기는 지금까지 누른 횟수를 보내요. 새로고침해서 0부터 다시 세도 이어서 더해요
   if (G?.phase !== 'tap' || m.n !== stepNo || !Number.isFinite(m.c) || m.c < 0) return;
   if (m.c < p.tapNow) p.tapOld += p.tapNow;
-  p.tapNow = m.c; const c = Math.min(p.tapOld + m.c, (Date.now() - G.t0) / 1000 * 14 + 4); if (!(c > (p.taps || 0))) return;
+  p.tapNow = m.c; const c = Math.min(p.tapOld + m.c, (Date.now() - G.t0) / 1000 * RATE[level] + 2); if (!(c > (p.taps || 0))) return;
   p.taps = c; const kids = new Set([...here(), ...players.filter(x => x.taps)]).size; // 한 명이 너무 많이 채우지는 못해요
-  G.power = Math.min(1, players.reduce((a, x) => a + Math.min(x.taps || 0, G.need * 1.5), 0) / (G.need * kids));
+  const was = G.power, step = k => Math.min(3, Math.floor(k * 3) + 1);
+  G.power = Math.min(1, players.reduce((a, x) => a + (x.taps || 0), 0) / (G.need * kids));
+  if (G.power - G.told >= .05 || G.power >= 1) { G.told = G.power; players.forEach(x => { if (x.conn?.open) x.conn.send({ t: 'power', k: G.told }); }); } // 학생 화면의 망치도 같이 커져요
+  if (step(G.power) > step(was) && $('#grow')) $('#grow').textContent = ['', '', '2단계! 더 크게!', '3단계! 조금만 더!'][step(G.power)];
   Monster.power(G.power, Date.now() - (G.beep || 0) > 90 && (G.beep = Date.now()));
   $('.gauge i')?.style.setProperty('--k', G.power);
   if (G.power >= 1) slam();
