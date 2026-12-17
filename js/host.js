@@ -1,6 +1,6 @@
 // 선생님 화면: 방 열기, 한 판 진행
 const ROUNDS = 8;     // 한 판에 나오는 문제 수
-const START = 48;     // 몬스터가 처음에 먹고 있는 블록 수
+const START = 48;     // 블록 거신이 처음에 가지고 있는 블록 수
 const HIT = 5;        // 모두 맞혔을 때 떨어지는 블록 수
 const KEEP = 3;       // 뿅망치로 뗄 블록은 이만큼 남겨요
 const EVERY = 4;      // 문제를 이만큼 풀 때마다 필살기가 나와요
@@ -190,7 +190,7 @@ function lobby() {
   const q = qrcode(0, 'M'); q.addData(url); q.make();
   const qr = q.createSvgTag({ scalable: true, margin: 2 });
   const local = /^(localhost|127\.|\[::1\])/.test(location.host) || location.protocol === 'file:';
-  root.innerHTML = `<h1>코드 파괴 몬스터</h1><p class="intro">코드를 먹어서 고장 냈어요.<br>바르게 고쳐서 물리쳐요.</p><button id="how">게임 방법</button>
+  root.innerHTML = `<h1>코드 파괴 몬스터</h1><p class="intro">블록 거신이 코드를 훔쳐 갔어요.<br>바르게 고쳐서 되찾아요.</p><button id="how">게임 방법</button>
     <aside class="sheet">
       <div class="join"><button class="qr" id="qr" aria-label="QR 코드 크게 보기">${qr}</button><div><p>카메라로 찍거나<br>방 번호를 써요</p><p class="code" aria-label="방 번호">${code}</p></div></div>
       ${local ? '<p class="warn">지금은 이 컴퓨터에서만 열려요. 인터넷 주소로 열어야 학생들이 들어올 수 있어요.</p>' : ''}
@@ -219,9 +219,9 @@ function howTo() {
   const pic = f => `<img src="img/${f}.webp" alt="">`;
   const steps = [
     [[0, 1, 2, 3].map(i => cursor(i)).join(''), '들어와요', '카메라로 QR을 찍어요. 내 커서 색이 정해져요.'],
-    [pic('smug'), '지켜봐요', '고장 난 코드를 실행해요. 어디에서 잘못되는지 잘 봐요.'],
-    [pic('panic'), '고쳐요', answer + ' 빠르기는 상관없어요.'],
-    [pic('hit'), '공격해요', `맞히면 커서를 위로 밀어 장전해요. 많이 맞힐수록 세게 때려요.`],
+    [pic('boss-smug'), '지켜봐요', '고장 난 코드를 실행해요. 어디에서 잘못되는지 잘 봐요.'],
+    [pic('boss-panic'), '고쳐요', answer + ' 빠르기는 상관없어요.'],
+    [pic('boss-hit'), '공격해요', `맞히면 커서를 위로 밀어 장전해요. 많이 맞힐수록 세게 때려요.`],
     [pic('hammer'), '필살기와 뿅망치', `코드 ${EVERY}개마다 선생님에게 틀린 코드를 쏴요. 끝은 뿅망치!`]];
   dlg.className = 'howto';
   dlg.innerHTML = `<div><h2>게임 방법</h2><ol>${steps.map(([p, h, t], i) => `<li><div class="pic">${p}</div><h3>${i + 1}. ${h}</h3><p>${t}</p></li>`).join('')}</ol>
@@ -260,7 +260,7 @@ const still = () => { const g = G, s = stepNo; return () => G === g && stepNo ==
 function watch() {
   G.i++; stepNo++; const q = G.q = G.list[G.i]; G.phase = 'watch'; G.open = false; clock(0);
   bar(`${G.i + 1} / ${G.list.length}`); setAll({ v: 'wait', msg: '큰 화면을 봐요', sub: '고장 난 코드가 어떻게 될까요?' });
-  page(q, { msg: '괴물이 코드를 망가뜨렸어요', btn: '실행하기', fn: broken }); more([['다시 듣기', () => say(q.goal)]]); say(q.goal);
+  page(q, { msg: '거신이 코드를 망가뜨렸어요', btn: '실행하기', fn: broken }); more([['다시 듣기', () => say(q.goal)]]); say(q.goal);
 }
 const running = t => { note(t); act('빨리 보기', function f() { Board.hurry(); next = f; }); };
 async function broken() {
@@ -287,7 +287,7 @@ function ratio() {
   const ps = players.filter(p => on(p) || p.ans != null);
   return ps.length ? ps.reduce((a, p) => a + (p.ans || 0), 0) / ps.length : 0;
 }
-// 3. 고친 코드를 실행하고 공격해요. 공격할 때는 글이 숨고 보스만 커져요
+// 3. 고친 코드를 실행하고 공격해요. 공격할 때는 글이 숨고 악당만 커져요
 function attack(o, done) {
   next = null; clock(0); Sound.hush(); $('#act').innerHTML = ''; Board.stop(); const ok = still(); Monster.strike({ from: $('#code .new') || $('#code'), ...o }, () => { if (ok()) done(); });
 }
@@ -299,10 +299,10 @@ async function strike() {
   setAll({ v: 'wait', msg: '큰 화면을 봐요', fire: true });
   const k = Math.min(Math.round(HIT * r), spare()), power = isShot();
   attack({ r, k, colors, eat: ate && bite(q, 0) }, () => reveal(q, 0, {
-    msg: ate ? '괴물이 틀린 명령을 먹었어요' : `블록 ${k}개를 되찾았어요. ${Monster.count}개 남았어요`,
+    msg: ate ? '거신이 블록 2개를 빼앗아 갔어요' : `블록 ${k}개를 되찾았어요. ${Monster.count}개 남았어요`,
     btn: power ? '필살기 쓰기' : '다음 코드', fn: !power ? watch : G.shot ? shot : finale }, !ate));
 }
-const bite = (q, v) => q.say[v].split(/, 그다음 | \(/)[0]; // 괴물이 먹는 말. 둘이면 앞엣것만
+const bite = (q, v) => q.say[v].split(/, 그다음 | \(/)[0]; // 거신이 빼앗는 말. 둘이면 앞엣것만
 // 4. 정답 장면: 바른 명령이 코드에 들어가고, 무엇이 왜 바뀌었는지 보여 줘요
 function reveal(q, v, o, won) {
   page(q, { v: 1, fresh: true, done: true, old: v, why: q.why, also: q.also, ...o }); const y = $('#why');
@@ -315,7 +315,7 @@ function reveal(q, v, o, won) {
 function finale() {
   stepNo++; G.phase = 'intro'; G.open = false; bar('');
   setAll({ v: 'wait', msg: '이번에는 우리가 고장 낼 차례예요' });
-  title('ask', { lead: '필살기가 나왔어요', text: '이제 선생님이 고칠 차례', hint: `고장 난 코드를 골라 선생님에게 쏘세요.<br>선생님이 틀렸을 때 알아채면 괴물이 크게 맞아요.`, btn: '필살기 시작', fn: shot });
+  title('ask', { lead: '필살기가 나왔어요', text: '이제 선생님이 고칠 차례', hint: `고장 난 코드를 골라 선생님에게 쏘세요.<br>선생님이 틀렸을 때 알아채면 거신이 크게 맞아요.`, btn: '필살기 시작', fn: shot });
 }
 function shot() {
   G.shot++; stepNo++; G.phase = 'pick'; G.open = true;
@@ -394,10 +394,10 @@ function slam() {
 function finish() {
   stepNo++; G.phase = 'end'; G.open = false; clearInterval(tickT);
   const n = Monster.count, win = G.win; setAll({ v: 'end', win });
-  players.forEach(p => { if (win) { p.view.ch = GIFTS[Math.random() * GIFTS.length | 0]; push(p); } }); // 몬스터에게서 떨어진 블록을 하나씩 나눠 줘요
+  players.forEach(p => { if (win) { p.view.ch = GIFTS[Math.random() * GIFTS.length | 0]; push(p); } }); // 거신에게서 떨어진 블록을 하나씩 나눠 줘요
   Board.stop(); $('#grid').innerHTML = ''; Monster.scene('fin'); if (win) Sound.fx('win'); else say('두고 보자!');
   const list = [...G.log].sort((a, b) => a.r - b.r).slice(0, 4); // 많이 틀린 코드부터
-  root.innerHTML = `<div class="fin"><h1>${win ? '몬스터를 물리쳤어요' : '몬스터가 버텼어요'}</h1><p class="intro">${win ? '먹힌 코드를 모두 되찾았어요.' : `블록이 ${n}개 남았어요. 한 판 더 하면 잡을 수 있어요.`}</p></div>
+  root.innerHTML = `<div class="fin"><h1>${win ? '블록 거신을 물리쳤어요' : '블록 거신이 버텼어요'}</h1><p class="intro">${win ? '훔쳐 간 블록을 모두 되찾았어요.' : `블록이 ${n}개 남았어요.<br>한 판 더 하면 잡을 수 있어요.`}</p></div>
     <section class="review"><h2>많이 헷갈린 코드</h2>${list.map(({ q }) => `<div><p class="chg">${q.say[0].length < 9 ? `<s>${esc(q.say[0])}</s> ` : ''}<b>${esc(q.say[1])}</b></p><p>${esc(q.why)}</p></div>`).join('')}<button class="go" id="one">한 판 더</button></section>${tools()}`;
   $('#one').onclick = start; wire();
 }

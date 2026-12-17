@@ -21,12 +21,18 @@ function makeSfx(ac) {
   const PENTA = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
   return {
     throw() { hiss(0, .2, .12, 'bandpass', 700, 2600, 1); },
-    // 통! : 딱 소리 + 통통한 몸통 소리 + 젤리 출렁임. 이어질수록 음이 올라가요
+    // 통! : 딱 소리 + 통통한 몸통 소리. 이어질수록 음이 올라가요
     bonk(combo = 0) {
       const f = PENTA[Math.min(combo, 9)] / 2;
       hiss(0, .03, .4, 'bandpass', 2400, 1500, 1.2);
       tone(0, [[0, vary(f * 1.5)], [.07, f * .62]], .17, .6);
-      tone(.05, [[0, f * .5], [.34, f * .42]], .34, .24, 'triangle', 46, 13);
+    },
+    // 부품이 부딪치는 소리: 나무는 딱딱, 블록은 달그락, 쇠는 깡
+    clack(p = .5) {
+      const kind = typeof SKIN === 'undefined' ? 'wood' : SKIN.kind, v = .16 + p * .22;
+      if (kind === 'wood') { hiss(0, .025, v, 'bandpass', 1100, 700, 2); for (const [a, f] of [[0, 430], [.07, 350], [.13, 510]]) tone(a, [[0, vary(f)], [.05, f * .8]], .07, v); }
+      if (kind === 'block') { hiss(0, .02, v, 'highpass', 3000, 2200); for (const [a, f] of [[0, 900], [.05, 1250], [.1, 760]]) tone(a, [[0, vary(f)], [.03, f * .85]], .05, v, 'triangle'); }
+      if (kind === 'metal') { hiss(0, .03, v, 'highpass', 4200, 2600); for (const [m, g] of [[1, 1], [2.76, .5], [5.4, .25]]) tone(0, [[0, vary(310 * m)], [.4, 306 * m]], .2 + p * .3, v * g, 'triangle'); }
     },
     pop(i = 0) { const f = PENTA[i % 10] * 1.5; tone(0, [[0, f * .6], [.045, f * 1.25]], .09, .34); },
     tick() { tone(0, [[0, vary(1500)], [.03, 900]], .05, .16, 'triangle'); },
@@ -43,7 +49,7 @@ function makeSfx(ac) {
     dizzy() { for (let i = 0; i < 6; i++) tone(i * .17, [[0, 1900 + (i % 2) * 380], [.05, 2500 + (i % 2) * 300], [.1, 2000]], .1, .07); },
     right(i = 0) { const f = [659, 784, 1047][i % 3]; tone(0, [[0, f], [.3, f]], .34, .26, 'triangle'); tone(.06, [[0, f * 1.5], [.3, f * 1.5]], .36, .16, 'triangle'); },
     fly() { tone(0, [[0, 420], [.75, 2300]], .8, .2, 'sine', 24, 11); },
-    gulp() { tone(0, [[0, 160], [.15, 360]], .16, .5); tone(.17, [[0, 330], [.24, 85]], .26, .6); },
+    steal() { tone(0, [[0, 300], [.12, 620]], .14, .4, 'triangle'); for (const [i, f] of [[0, 196], [1, 156], [2, 131]]) tone(.14 + i * .13, [[0, f], [.12, f * .97]], .16, .34, 'sawtooth', 0, 0, ['lowpass', 900]); }, // 휙 낚아채고 흐흐흐
     join() { tone(0, [[0, 520], [.12, 800]], .16, .26, 'triangle'); },
     ready() { tone(0, [[0, vary(980)], [.05, 760]], .07, .15, 'triangle'); },
     clock() { tone(0, [[0, 1150], [.04, 1000]], .05, .2, 'triangle'); },
