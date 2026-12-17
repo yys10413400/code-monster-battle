@@ -2,7 +2,7 @@
 const PEER_PREFIX = 'code-monster-', GAME = 'code'; // GAME: 한글판 방에 잘못 들어가지 않게 서로 확인해요
 // 주소 찾기 서버만 써요. 기기끼리 바로 이어져야 해요
 const NET = { config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] } };
-const PENCILS = ['#F0301A', '#2F86FF', '#FFB800', '#1FB573', '#9257F0', '#FF6BA6', '#12B5CC', '#BD6A2C']; // 커서 색
+const PENCILS = ['#F0301A', '#2F86FF', '#FFB800', '#1FB573', '#9257F0', '#FF6BA6', '#12B5CC', '#BD6A2C']; // 로켓 색
 const COLOR_NAMES = ['빨간', '파란', '노란', '초록', '보라', '분홍', '청록', '갈'];
 const LEVELS = { 1: { grade: '1~2학년', how: '둘 중에 고르기', sec: 40 }, 2: { grade: '3~4학년', how: '틀린 줄 찾고 고르기', sec: 45 }, 3: { grade: '5~6학년', how: '틀린 칸 찾고 직접 쓰기', sec: 60 } };
 
@@ -15,10 +15,11 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const ALL = Object.values(BANK).flat();
 const byId = id => ALL.find(q => q.id === id);
 
-/* ---------- 커서와 블록 그림 ---------- */
+/* ---------- 실행 커서, 무기, 블록 그림 ---------- */
 const ARROW_D = 'M0 0V17L4 13.4L6.9 19.6L10.3 18L7.4 12H12.6Z';
 const runnerArt = color => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400"><g transform="translate(100 100) rotate(112.5) scale(7) translate(-5.6 -9.6)" stroke-linejoin="round"><path d="${ARROW_D}" fill="none" stroke="#0a0a0c" stroke-width="4.2"/><path d="${ARROW_D}" fill="${color}" stroke="#fff" stroke-width="1.7"/></g></svg>`);
-const cursor = (i, cls = '') => `<img class="cursor ${cls}" src="${runnerArt(PENCILS[i])}" alt="">`; // 오른쪽을 보고 있어요
+// 학생 무기 그림: 날아갈 때(오른쪽을 봐요), 세워 둘 때
+const shotArt = i => `img/shot-${i}.webp`, weapon = (i, cls = '') => `<img class="weapon ${cls}" src="img/stand-${i}.webp" alt="">`;
 const PIECE_D = 'M62 62H196Q214 62 214 80V176Q214 194 196 194H160A22 22 0 0 1 116 194H80Q62 194 62 176V150A24 24 0 1 1 62 106Z';
 
 /* ---------- 코드 글을 명령 블록으로 ---------- */
